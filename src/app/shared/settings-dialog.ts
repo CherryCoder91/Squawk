@@ -2,7 +2,7 @@ import { Component, DestroyRef, inject, output, signal } from '@angular/core';
 import { SQUAWK_CONFIG } from '../config';
 import { Backend, MAX_DISPLAY_NAME } from '../core/backend/backend';
 import { DeviceSettings } from '../core/devices';
-import { mediaErrorMessage } from '../core/media';
+import { buildMicConstraints, mediaErrorMessage, supportsVoiceIsolation } from '../core/media';
 import { SrcObject } from './src-object';
 
 /** Profile and audio/video device settings. */
@@ -50,6 +50,17 @@ import { SrcObject } from './src-object';
             </div>
             <p class="hint">Speak and watch the bar move.</p>
           }
+          <p class="hint">
+            @if (!voiceIsolation) {
+              Background noise is reduced by your browser's standard noise suppression.
+            } @else if (isolationActive() === true) {
+              ✨ Voice isolation is active. Your browser filters out background noise and other voices.
+            } @else if (isolationActive() === false) {
+              Voice isolation was requested, but this microphone isn't using it, so standard noise suppression applies.
+            } @else {
+              ✨ Voice isolation is used when your device supports it. Press Test to check this microphone.
+            }
+          </p>
         </section>
 
         <section class="settings-section">
@@ -89,6 +100,9 @@ export class SettingsDialog {
   protected readonly micTest = signal<MediaStream | null>(null);
   protected readonly camPreview = signal<MediaStream | null>(null);
   protected readonly level = signal(0);
+  protected readonly voiceIsolation = supportsVoiceIsolation();
+  /** What the browser actually applied to the test mic (null until tested). */
+  protected readonly isolationActive = signal<boolean | null>(null);
   private audioCtx: AudioContext | null = null;
   private meterFrame = 0;
 
@@ -150,10 +164,10 @@ export class SettingsDialog {
     this.stopMicTest();
     this.error.set('');
     try {
-      const id = this.devices.micId();
-      const audio = id ? { ...SQUAWK_CONFIG.media.audio, deviceId: { ideal: id } } : SQUAWK_CONFIG.media.audio;
-      const stream = await navigator.mediaDevices.getUserMedia({ audio });
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: buildMicConstraints(this.devices.micId()) });
       this.micTest.set(stream);
+      const applied = (stream.getAudioTracks()[0]?.getSettings() as { voiceIsolation?: boolean } | undefined)?.voiceIsolation;
+      this.isolationActive.set(this.voiceIsolation ? !!applied : null);
       void this.devices.refresh();
       this.audioCtx ??= new AudioContext();
       const analyser = this.audioCtx.createAnalyser();

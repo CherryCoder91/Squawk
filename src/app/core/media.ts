@@ -41,6 +41,26 @@ export function rankScreenSharers(sharers: { id: string; at: number }[]): string
   return [...sharers].sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)).map((s) => s.id);
 }
 
+/** `voiceIsolation` isn't in TypeScript's DOM types yet. */
+type MicConstraints = MediaTrackConstraints & { voiceIsolation?: ConstrainBoolean };
+
+/** Whether this browser supports the `voiceIsolation` constraint (stronger, ML-based voice cleanup). */
+export function supportsVoiceIsolation(): boolean {
+  const supported = navigator.mediaDevices?.getSupportedConstraints?.() as Record<string, boolean> | undefined;
+  return !!supported?.['voiceIsolation'];
+}
+
+/**
+ * Microphone constraints: the configured processing, the preferred device (falling back to the
+ * default if it's gone) and voice isolation where the browser offers it.
+ */
+export function buildMicConstraints(deviceId = '', voiceIsolation = supportsVoiceIsolation()): MicConstraints {
+  const c: MicConstraints = { ...SQUAWK_CONFIG.media.audio };
+  if (deviceId) c.deviceId = { ideal: deviceId };
+  if (voiceIsolation) c.voiceIsolation = true;
+  return c;
+}
+
 export function mediaErrorMessage(e: unknown, what: string): string {
   const name = (e as { name?: string } | null)?.name;
   if (name === 'NotAllowedError') return `Permission to use your ${what} was denied.`;
@@ -177,7 +197,7 @@ export class RoomMedia {
   // ---- local controls ----------------------------------------------------------------------
 
   private micConstraints(id = this.preferred().mic): MediaTrackConstraints {
-    return id ? { ...SQUAWK_CONFIG.media.audio, deviceId: { ideal: id } } : SQUAWK_CONFIG.media.audio;
+    return buildMicConstraints(id);
   }
 
   private camConstraints(id = this.preferred().cam): MediaTrackConstraints {
