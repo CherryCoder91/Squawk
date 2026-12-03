@@ -314,6 +314,14 @@ try {
   await waitFor(bob, (n) => document.querySelectorAll('.tiles .tile').length === n, 1);
   log('screen share and camera turned off cleanly');
 
+  // Sign out lives in Settings.
+  await dave.bringToFront();
+  await dave.click('.btn-gear');
+  await dave.waitForSelector('.settings-account .btn-danger');
+  await dave.click('.settings-account .btn-danger');
+  await dave.waitForSelector('.auth-card', { timeout: 10000 });
+  log('signed out from settings');
+
   console.log('RESULT: PASS');
 } catch (e) {
   failed = true;

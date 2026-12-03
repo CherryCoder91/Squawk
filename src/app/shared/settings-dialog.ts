@@ -25,6 +25,10 @@ import { SrcObject } from './src-object';
           </label>
           <p class="hint">This is the name other people see. It updates for everyone online straight away.</p>
           @if (nameStatus()) { <p class="form-info" role="status">{{ nameStatus() }}</p> }
+          <div class="settings-account">
+            <span class="muted small">Signed in as {{ backend.user()?.email }}</span>
+            <button type="button" class="btn btn-danger btn-small" (click)="stopTests(); signOut.emit()">Sign out</button>
+          </div>
         </form>
 
         <section class="settings-section">
@@ -74,6 +78,7 @@ import { SrcObject } from './src-object';
 })
 export class SettingsDialog {
   readonly closed = output<void>();
+  readonly signOut = output<void>();
   protected readonly backend = inject(Backend);
   protected readonly devices = inject(DeviceSettings);
   protected readonly maxName = MAX_DISPLAY_NAME;
@@ -194,7 +199,7 @@ export class SettingsDialog {
     this.camPreview.set(null);
   }
 
-  private stopTests() {
+  protected stopTests() {
     this.stopMicTest();
     this.stopCamPreview();
     void this.audioCtx?.close();
