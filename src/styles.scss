@@ -167,15 +167,18 @@ input[type='checkbox'] { width: 18px; height: 18px; accent-color: var(--sq-crest
 .area-right { border-left: 1px solid var(--sq-border); }
 /* "Fill the window" toggle: the area covers the whole viewport, including the top bar. */
 .area.area-max { position: fixed; inset: 0; z-index: 25; border: 0; }
-.area-toggle {
-  position: absolute; top: 8px; right: 8px; z-index: 3; display: grid; place-items: center; width: 30px; height: 30px;
-  border: 1px solid var(--sq-border); border-radius: 8px; background: var(--sq-surface); color: var(--sq-muted); cursor: pointer;
-  opacity: 0.75; transition: opacity 0.12s, color 0.12s;
+/* Each area has a slim header with its title and the fill-window toggle, clear of any scrollbars. */
+.area-bar {
+  flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 34px; padding: 0 6px 0 14px;
+  border-bottom: 1px solid var(--sq-border); background: var(--sq-surface);
 }
-.area:hover .area-toggle, .area-toggle:focus-visible, .area-max .area-toggle { opacity: 1; }
-.area-toggle:hover { color: var(--sq-text); border-color: var(--sq-crest-deep); }
+.area-title { font-size: 12px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; color: var(--sq-muted); }
+.area-toggle {
+  display: grid; place-items: center; width: 26px; height: 26px; border: 0; border-radius: 6px;
+  background: transparent; color: var(--sq-muted); cursor: pointer; transition: background 0.12s, color 0.12s;
+}
+.area-toggle:hover, .area-toggle[aria-pressed='true'] { color: var(--sq-text); background: rgb(148 163 184 / 0.2); }
 .panel { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
-.panel-chat .messages { padding-right: 48px; }
 @media (max-width: 760px) {
   /* Phones: stack the areas, big one on top. */
   .room-areas { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 3fr) minmax(0, 2fr); }
@@ -212,7 +215,7 @@ input[type='checkbox'] { width: 18px; height: 18px; accent-color: var(--sq-crest
 .composer .attach:focus-within { outline: 3px solid var(--sq-crest-pale); outline-offset: 2px; }
 .composer-error { padding: 0 16px 10px; }
 .panel-people { padding: 16px; display: flex; flex-direction: column; gap: 12px; background: var(--sq-surface); overflow: hidden auto; }
-.panel-people h2 { font-size: 15px; padding-right: 36px; }
+.panel-people h2 { font-size: 15px; }
 .people { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px; }
 .people li { display: flex; align-items: center; gap: 8px; font-weight: 600; min-width: 0; }
 .people li > :not(.dot) { overflow: hidden; text-overflow: ellipsis; }

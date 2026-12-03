@@ -5,10 +5,10 @@ export type Panel = 'screen' | 'video' | 'chat' | 'people';
 export const PANEL_PRIORITY: readonly Panel[] = ['screen', 'video', 'chat', 'people'];
 
 export const PANEL_NAMES: Record<Panel, string> = {
-  screen: 'screen share',
-  video: 'video',
-  chat: 'messages',
-  people: 'room pane',
+  screen: 'Screen share',
+  video: 'Video',
+  chat: 'Messages',
+  people: 'Room',
 };
 
 /**

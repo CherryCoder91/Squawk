@@ -283,6 +283,13 @@ try {
   if ((await bob.$$eval('.area', (els) => els.map((e) => e.getAttribute('data-panel')).join('|'))) !== 'chat|people') {
     throw new Error('expected chat|people before anyone has video');
   }
+  // The fill-window toggle sits in the area header, never over the scrolling message list.
+  const overlaps = await bob.evaluate(() => {
+    const t = document.querySelector('.area-left .area-toggle').getBoundingClientRect();
+    const list = document.querySelector('.area-left .messages').getBoundingClientRect();
+    return t.bottom > list.top;
+  });
+  if (overlaps) throw new Error('area toggle overlaps the message list');
   await waitFor(bob, hasIcon, 'In voice, unmuted');
   log('dave joined voice; bob sees him unmuted');
   await callBtn(dave, 'Mute');

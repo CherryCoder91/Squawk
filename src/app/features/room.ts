@@ -84,13 +84,16 @@ export function formatBytes(n: number): string {
               @let panel = layout()[i];
               @if (panel) {
                 <div [class]="'area area-' + slot" [class.area-max]="maximized() === slot" [attr.data-panel]="panel">
-                  <button type="button" class="area-toggle" (click)="toggleMax(slot)"
-                          [title]="maximized() === slot ? 'Restore' : 'Fill the window'"
-                          [attr.aria-label]="(maximized() === slot ? 'Restore ' : 'Expand ') + panelNames[panel]"
-                          [attr.aria-pressed]="maximized() === slot">
-                    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-                      [attr.d]="maximized() === slot ? 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5' : 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'"/></svg>
-                  </button>
+                  <div class="area-bar">
+                    <span class="area-title">{{ panelNames[panel] }}</span>
+                    <button type="button" class="area-toggle" (click)="toggleMax(slot)"
+                            [title]="maximized() === slot ? 'Restore' : 'Fill the window'"
+                            [attr.aria-label]="(maximized() === slot ? 'Restore ' : 'Expand ') + panelNames[panel]"
+                            [attr.aria-pressed]="maximized() === slot">
+                      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+                        [attr.d]="maximized() === slot ? 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5' : 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'"/></svg>
+                    </button>
+                  </div>
                   @switch (panel) {
                     @case ('screen') { <sq-call-screen [session]="s" [selfName]="myName()" /> }
                     @case ('video') { <sq-call-video [session]="s" [selfName]="myName()" /> }
@@ -197,7 +200,7 @@ export function formatBytes(n: number): string {
           </ng-template>
           <ng-template #peopleTpl>
           <aside class="panel panel-people">
-            <h2>In the room <span class="muted">{{ s.peers().length }}/{{ room()?.maxPeers }}</span></h2>
+            <h2>People <span class="muted">{{ s.peers().length }}/{{ room()?.maxPeers }}</span></h2>
             <ul class="people">
               @for (p of s.peers(); track p.sessionId) {
                 @let ms = p.state === 'you' ? s.media.local() : s.media.remote()[p.sessionId];
