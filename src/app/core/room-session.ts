@@ -1,10 +1,11 @@
-import { computed, effect, EffectRef, Injector, signal } from '@angular/core';
+import { computed, effect, EffectRef, Injector, signal, untracked } from '@angular/core';
 import { SQUAWK_CONFIG } from '../config';
 import { Backend, RoomChannel, RoomInfo, UserInfo } from './backend/backend';
+import { DeviceSettings } from './devices';
 import { open, seal, sha256Hex } from './crypto';
 import { HlcClock } from './hlc';
 import { ChatMessage, FileMeta, isValidMessage, mediaKind, mergeHistory, missingFrom, tombstoneFor } from './message';
-import { isValidMediaState, MediaState, RoomMedia } from './media';
+import { isValidMediaState, mediaErrorMessage, MediaState, RoomMedia } from './media';
 import { TAB_SESSION_ID } from './session-id';
 import { DataLayer, StreamInfo, StreamSink } from './p2p/data-layer';
 import { Mesh, PeerChannels } from './p2p/mesh';
@@ -51,6 +52,7 @@ export interface RoomSessionDeps {
   key: CryptoKey | null;
   iceServers: RTCIceServer[];
   injector: Injector;
+  devices?: DeviceSettings;
 }
 
 const te = new TextEncoder();
@@ -87,7 +89,11 @@ export class RoomSession {
   /** General-purpose data layer; future real-time features register their own kinds here. */
   readonly data: DataLayer;
   /** Voice, camera and screen sharing over the same peer connections. */
-  readonly media = new RoomMedia(TAB_SESSION_ID, (s) => this.broadcast({ t: 'media', s }));
+  readonly media = new RoomMedia(
+    TAB_SESSION_ID,
+    (s) => this.broadcast({ t: 'media', s }),
+    () => ({ mic: this.deps.devices?.micId() ?? '', cam: this.deps.devices?.camId() ?? '' }),
+  );
   private readonly clock = new HlcClock();
   private readonly chat = new Map<string, RTCDataChannel>();
   private readonly pending = new Map<string, PendingFetch>();
@@ -95,6 +101,7 @@ export class RoomSession {
   private readonly known = new Set<string>();
   private mesh: Mesh | null = null;
   private watcher: EffectRef | null = null;
+  private deviceWatcher: EffectRef | null = null;
   private stopped = false;
 
   constructor(private readonly deps: RoomSessionDeps) {
@@ -135,6 +142,21 @@ export class RoomSession {
       },
       { injector: this.deps.injector },
     );
+    const devices = this.deps.devices;
+    if (devices) {
+      // Picking a different mic/camera in Settings swaps it into the live call.
+      this.deviceWatcher = effect(
+        () => {
+          const mic = devices.micId();
+          const cam = devices.camId();
+          untracked(() => {
+            this.media.useMic(mic).catch((e) => this.media.notice.set(mediaErrorMessage(e, 'microphone')));
+            this.media.useCamera(cam).catch((e) => this.media.notice.set(mediaErrorMessage(e, 'camera')));
+          });
+        },
+        { injector: this.deps.injector },
+      );
+    }
   }
 
   async stop(): Promise<void> {
@@ -142,6 +164,7 @@ export class RoomSession {
     this.media.stop();
     this.releasePreviews();
     this.watcher?.destroy();
+    this.deviceWatcher?.destroy();
     this.mesh?.closeAll();
     for (const id of this.data.connectedPeers()) this.data.detach(id);
     for (const p of this.pending.values()) {

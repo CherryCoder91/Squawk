@@ -23,6 +23,7 @@ import { RoomSession } from '../core/room-session';
 import { TAB_SESSION_ID } from '../core/session-id';
 import { LocalStore } from '../core/store';
 import { Sounds } from '../core/sounds';
+import { DeviceSettings } from '../core/devices';
 import { CallControls, CallStage, Icon } from './call';
 
 type Phase = 'loading' | 'password' | 'joining' | 'ready' | 'full' | 'missing' | 'error';
@@ -217,6 +218,7 @@ export class RoomPage implements OnDestroy {
   protected readonly lightbox = signal<{ url: string; name: string } | null>(null);
   protected readonly confirmDelete = signal<string | null>(null);
   protected readonly sounds = inject(Sounds);
+  private readonly devices = inject(DeviceSettings);
   protected readonly media = mediaKind;
   protected readonly historyLimit = SQUAWK_CONFIG.historyLimit;
   protected readonly maxText = MAX_TEXT_LENGTH;
@@ -309,6 +311,7 @@ export class RoomPage implements OnDestroy {
       key,
       iceServers: environment.iceServers,
       injector: this.injector,
+      devices: this.devices,
     });
     this.session.set(session);
     this.backend.setLobbyLocation(room.id);

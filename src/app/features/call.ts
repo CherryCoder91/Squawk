@@ -1,21 +1,9 @@
-import { Component, computed, Directive, effect, ElementRef, inject, input, signal } from '@angular/core';
+import { Component, computed, input, signal } from '@angular/core';
 import { mediaErrorMessage } from '../core/media';
 import { RoomSession } from '../core/room-session';
+import { SrcObject } from '../shared/src-object';
 
-/** Binds a MediaStream to a <video>/<audio> element (Angular can't bind srcObject directly). */
-@Directive({ selector: 'video[sqSrcObject], audio[sqSrcObject]' })
-export class SrcObject {
-  readonly sqSrcObject = input<MediaStream | null>(null);
-  private readonly el = inject<ElementRef<HTMLMediaElement>>(ElementRef).nativeElement;
-
-  constructor() {
-    effect(() => {
-      const stream = this.sqSrcObject();
-      if (this.el.srcObject !== stream) this.el.srcObject = stream;
-      if (stream) void this.el.play().catch(() => undefined);
-    });
-  }
-}
+export { SrcObject };
 
 const ICONS = {
   mic: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3',

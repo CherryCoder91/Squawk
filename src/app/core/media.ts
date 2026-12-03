@@ -94,6 +94,8 @@ export class RoomMedia {
   constructor(
     private readonly selfId: string,
     private readonly announce: (state: MediaState) => void,
+    /** Preferred device ids ('' = browser default). */
+    private readonly preferred: () => { mic: string; cam: string } = () => ({ mic: '', cam: '' }),
   ) {}
 
   remoteStream(peerId: string, kind: MediaKind): MediaStream | null {
@@ -171,13 +173,47 @@ export class RoomMedia {
 
   // ---- local controls ----------------------------------------------------------------------
 
+  private micConstraints(id = this.preferred().mic): MediaTrackConstraints {
+    return id ? { ...SQUAWK_CONFIG.media.audio, deviceId: { ideal: id } } : SQUAWK_CONFIG.media.audio;
+  }
+
+  private camConstraints(id = this.preferred().cam): MediaTrackConstraints {
+    return id ? { ...SQUAWK_CONFIG.media.camera, deviceId: { ideal: id } } : SQUAWK_CONFIG.media.camera;
+  }
+
   async joinVoice(): Promise<void> {
     if (this.local().voice) return;
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: SQUAWK_CONFIG.media.audio });
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: this.micConstraints() });
     const track = stream.getAudioTracks()[0]!;
     track.onended = () => void this.leaveVoice();
     await this.setTrack('mic', track);
     this.update({ voice: true, muted: false });
+  }
+
+  /** Switches the live microphone without leaving voice (keeps the current mute state). */
+  async useMic(id: string): Promise<void> {
+    const old = this.tracks.mic;
+    if (!this.local().voice || !old || old.getSettings().deviceId === id) return;
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: this.micConstraints(id) });
+    const track = stream.getAudioTracks()[0]!;
+    track.enabled = !this.local().muted;
+    track.onended = () => void this.leaveVoice();
+    old.onended = null;
+    await this.setTrack('mic', track);
+    old.stop();
+  }
+
+  /** Switches the live camera without turning video off. */
+  async useCamera(id: string): Promise<void> {
+    const old = this.tracks.cam;
+    if (!this.local().cam || !old || old.getSettings().deviceId === id) return;
+    const stream = await navigator.mediaDevices.getUserMedia({ video: this.camConstraints(id) });
+    const track = stream.getVideoTracks()[0]!;
+    track.onended = () => void this.stopCamera();
+    old.onended = null;
+    await this.setTrack('cam', track);
+    this.localCam.set(new MediaStream([track]));
+    old.stop();
   }
 
   setMuted(muted: boolean): void {
@@ -195,7 +231,7 @@ export class RoomMedia {
 
   async toggleCamera(): Promise<void> {
     if (this.local().cam) return this.stopCamera();
-    const stream = await navigator.mediaDevices.getUserMedia({ video: SQUAWK_CONFIG.media.camera });
+    const stream = await navigator.mediaDevices.getUserMedia({ video: this.camConstraints() });
     const track = stream.getVideoTracks()[0]!;
     track.onended = () => void this.stopCamera();
     await this.setTrack('cam', track);

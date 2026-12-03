@@ -169,6 +169,9 @@ try {
   await bob.$eval('input[name=displayName]', (e) => (e.value = ''));
   await bob.type('input[name=displayName]', 'Bobby');
   await bob.click('.dialog button[type=submit]');
+  await bob.waitForFunction(() => document.querySelector('.settings .form-info')?.textContent.includes('Saved'), { timeout: 10000, polling: 100 });
+  await bob.evaluate(() => [...document.querySelectorAll('.settings button')].find((b) => b.textContent.trim() === 'Done').click());
+  await bob.waitForFunction(() => !document.querySelector('.settings'), { timeout: 5000, polling: 100 });
   await alice.waitForFunction(
     () =>
       [...document.querySelectorAll('.people li')].some((li) => li.textContent.includes('Bobby')) &&
@@ -270,6 +273,31 @@ try {
   await waitFor(bob, (n) => [...document.querySelectorAll('.tiles video')].filter((v) => v.videoWidth > 0).length >= n, 2);
   await waitFor(dave, (n) => [...document.querySelectorAll('.tiles video')].filter((v) => v.videoWidth > 0).length >= n, 2);
   log('video flowing both ways:', await bob.evaluate(playingTiles), 'tiles');
+
+  // Dave switches microphone and camera mid-call from Settings; Bob keeps receiving both.
+  await dave.bringToFront();
+  await dave.click('.btn-gear');
+  await dave.waitForSelector('.settings select[aria-label=Microphone]');
+  await dave.waitForFunction(() => document.querySelectorAll('.settings select[aria-label=Microphone] option').length > 1, { timeout: 10000, polling: 100 });
+  const pickSecond = (label) =>
+    dave.evaluate((l) => {
+      const sel = document.querySelector(`.settings select[aria-label=${l}]`);
+      const opts = [...sel.options].filter((o) => o.value);
+      const target = opts[opts.length - 1];
+      sel.value = target.value;
+      sel.dispatchEvent(new Event('change'));
+      return target.textContent.trim();
+    }, label);
+  const mic = await pickSecond('Microphone');
+  const cam = await pickSecond('Camera');
+  log('dave picked', JSON.stringify(mic), 'and', JSON.stringify(cam));
+  await dave.evaluate(() => [...document.querySelectorAll('.settings button')].find((b) => b.textContent.trim() === 'Done').click());
+  await new Promise((r) => setTimeout(r, 1500));
+  await waitFor(bob, liveAudio);
+  await waitFor(bob, (n) => [...document.querySelectorAll('.tiles video')].filter((v) => v.videoWidth > 0).length >= n, 2);
+  const stored = await dave.evaluate(() => [localStorage.getItem('squawk.device.mic'), localStorage.getItem('squawk.device.cam')]);
+  if (!stored[0] || !stored[1]) throw new Error('device choices were not saved');
+  log('devices switched live and remembered');
 
   await callBtn(dave, 'Share');
   await waitFor(bob, () => document.querySelector('.tile-screen video')?.videoWidth > 0);

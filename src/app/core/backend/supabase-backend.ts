@@ -197,7 +197,12 @@ export class SupabaseBackend extends Backend {
     return {
       selfId: TAB_SESSION_ID,
       members: members.asReadonly(),
-      send: (to, msg) => void ch.send({ type: 'broadcast', event: 'signal', payload: { from: TAB_SESSION_ID, to, msg } }),
+      send: (to, msg) =>
+        void ch
+          .send({ type: 'broadcast', event: 'signal', payload: { from: TAB_SESSION_ID, to, msg } })
+          .then((r) => {
+            if (r !== 'ok') console.warn('[squawk] signaling message not delivered:', r, msg.description?.type ?? 'candidate');
+          }),
       onSignal: (cb) => listeners.push(cb),
       leave: async () => {
         this.roomTrackers.delete(track);
