@@ -6,6 +6,7 @@ import { Backend, RoomInfo } from '../core/backend/backend';
 
 @Component({
   selector: 'sq-lobby',
+  host: { class: 'route-fill' },
   imports: [FormsModule],
   template: `
     <section class="lobby">

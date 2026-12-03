@@ -3,6 +3,7 @@ import {
   computed,
   effect,
   ElementRef,
+  HostListener,
   inject,
   Injector,
   input,
@@ -16,7 +17,7 @@ import { environment } from '../../environments/environment';
 import { SQUAWK_CONFIG } from '../config';
 import { Backend, InvalidPasswordError, RoomInfo } from '../core/backend/backend';
 import { deriveRoomKeyBytes, importRoomKey } from '../core/crypto';
-import { ChatMessage, FileMeta, MAX_TEXT_LENGTH } from '../core/message';
+import { ChatMessage, FileMeta, MAX_TEXT_LENGTH, mediaKind } from '../core/message';
 import { forgetRoomKey, recallRoomKey, rememberRoomKey } from '../core/room-keys';
 import { RoomSession } from '../core/room-session';
 import { TAB_SESSION_ID } from '../core/session-id';
@@ -32,6 +33,7 @@ export function formatBytes(n: number): string {
 
 @Component({
   selector: 'sq-room',
+  host: { class: 'route-fill' },
   imports: [FormsModule, RouterLink],
   template: `
     @switch (phase()) {
@@ -79,42 +81,68 @@ export function formatBytes(n: number): string {
                 @let prev = s.messages()[i - 1];
                 <li class="msg" [class.mine]="m.authorId === myId" [class.cont]="prev?.authorId === m.authorId">
                   @if (prev?.authorId !== m.authorId) {
-                    <div class="msg-meta"><strong>{{ m.authorName }}</strong> <time>{{ time(m) }}</time></div>
+                    <div class="msg-meta"><strong>{{ authorName(m) }}</strong> <time>{{ time(m) }}</time></div>
                   }
                   @if (m.kind === 'text') {
                     <div class="bubble">{{ m.text }}</div>
                   } @else {
                     @let f = m.file!;
                     @let t = s.transfers()[f.fileId];
-                    <div class="bubble file-card">
-                      <span class="file-icon" aria-hidden="true">📎</span>
-                      <div class="file-info">
-                        <span class="file-name">{{ f.name }}</span>
-                        <span class="muted">{{ size(f.size) }}
-                          @switch (t?.status) {
-                            @case ('downloading') { · {{ pct(t!.received, t!.size) }}% }
-                            @case ('unavailable') { · no one online has this file }
-                          }
-                        </span>
-                        @if (t?.status === 'downloading') {
-                          <progress [value]="t!.received" [max]="t!.size"></progress>
+                    @let url = s.previews()[f.fileId];
+                    @let kind = media(f.mime);
+                    @if (url && kind) {
+                      <figure class="bubble media-card">
+                        @if (kind === 'image') {
+                          <button type="button" class="media-open" (click)="lightbox.set({ url, name: f.name })"
+                                  [attr.aria-label]="'View ' + f.name">
+                            <img [src]="url" [alt]="f.name" (load)="onMediaLoad()" />
+                          </button>
+                        } @else {
+                          <video [src]="url" controls playsinline preload="metadata" (loadedmetadata)="onMediaLoad()"></video>
                         }
+                        <figcaption>
+                          <span class="file-name" [title]="f.name">{{ f.name }}</span>
+                          <span class="muted">{{ size(f.size) }}</span>
+                          <button type="button" class="btn btn-icon-plain" title="Save" aria-label="Save file" (click)="download(f)">
+                            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                          </button>
+                        </figcaption>
+                      </figure>
+                    } @else {
+                      <div class="bubble file-card">
+                        <span class="file-icon" aria-hidden="true">
+                          <svg viewBox="0 0 24 24" width="22" height="22"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z M14 3v5h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+                        </span>
+                        <div class="file-info">
+                          <span class="file-name" [title]="f.name">{{ f.name }}</span>
+                          <span class="muted">{{ size(f.size) }}
+                            @switch (t?.status) {
+                              @case ('downloading') { · {{ pct(t!.received, t!.size) }}% }
+                              @case ('unavailable') { · no one online has this file }
+                            }
+                          </span>
+                          @if (t?.status === 'downloading') {
+                            <progress [value]="t!.received" [max]="t!.size"></progress>
+                          }
+                        </div>
+                        <button class="btn btn-secondary" [disabled]="t?.status === 'downloading'" (click)="download(f)">
+                          {{ t?.status === 'done' ? 'Save' : t?.status === 'unavailable' ? 'Retry' : kind ? 'Load' : 'Download' }}
+                        </button>
                       </div>
-                      <button class="btn btn-secondary" [disabled]="t?.status === 'downloading'" (click)="download(f)">
-                        {{ t?.status === 'done' ? 'Save' : t?.status === 'unavailable' ? 'Retry' : 'Download' }}
-                      </button>
-                    </div>
+                    }
                   }
                 </li>
               }
             </ol>
             <form class="composer" (ngSubmit)="send()">
-              <label class="btn btn-ghost attach" title="Send a file">📎
+              <label class="attach" title="Share a file, image or video">
+                <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+                <span class="sr-only">Share a file</span>
                 <input type="file" multiple (change)="onPick($event)" hidden />
               </label>
               <textarea name="text" [value]="text()" (input)="text.set($any($event.target).value)" rows="1"
                         placeholder="Squawk something…" [attr.maxlength]="maxText" (keydown.enter)="onEnter($event)"></textarea>
-              <button class="btn btn-primary" type="submit" [disabled]="!text().trim()">Send</button>
+              <button class="btn btn-primary send" type="submit" [disabled]="!text().trim()">Send</button>
             </form>
             @if (error()) { <p class="form-error composer-error" role="alert">{{ error() }}</p> }
           </div>
@@ -130,6 +158,12 @@ export function formatBytes(n: number): string {
           </aside>
           @if (dragging()) { <div class="drop-overlay">Drop to share</div> }
         </section>
+        @if (lightbox(); as lb) {
+          <div class="lightbox" role="dialog" aria-modal="true" [attr.aria-label]="lb.name" (click)="lightbox.set(null)">
+            <img [src]="lb.url" [alt]="lb.name" />
+            <span class="lightbox-name">{{ lb.name }}</span>
+          </div>
+        }
       }
     }
   `,
@@ -144,6 +178,8 @@ export class RoomPage implements OnDestroy {
   protected readonly session = signal<RoomSession | null>(null);
   protected readonly error = signal('');
   protected readonly dragging = signal(false);
+  protected readonly lightbox = signal<{ url: string; name: string } | null>(null);
+  protected readonly media = mediaKind;
   protected readonly historyLimit = SQUAWK_CONFIG.historyLimit;
   protected readonly maxText = MAX_TEXT_LENGTH;
   protected readonly myId = this.backend.user()?.id;
@@ -238,6 +274,23 @@ export class RoomPage implements OnDestroy {
 
   protected time(m: ChatMessage): string {
     return new Date(m.ts.p).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  }
+
+  /** Shows an author's current name when they're online, otherwise the name they sent with. */
+  protected authorName(m: ChatMessage): string {
+    if (m.authorId === this.myId) return this.backend.user()?.name ?? m.authorName;
+    return this.session()?.peers().find((p) => p.userId === m.authorId)?.name ?? m.authorName;
+  }
+
+  /** Media changes the list height after render; stay pinned to the bottom if we were near it. */
+  protected onMediaLoad() {
+    const el = this.scroller()?.nativeElement;
+    if (el && el.scrollHeight - el.scrollTop - el.clientHeight < 600) el.scrollTop = el.scrollHeight;
+  }
+
+  @HostListener('document:keydown.escape')
+  protected closeLightbox() {
+    this.lightbox.set(null);
   }
 
   protected size = formatBytes;

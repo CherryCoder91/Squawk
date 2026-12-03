@@ -6,6 +6,7 @@ import { Brand } from '../shared/brand';
 
 @Component({
   selector: 'sq-login',
+  host: { class: 'route-fill' },
   imports: [FormsModule, Brand],
   template: `
     <section class="auth">

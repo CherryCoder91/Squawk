@@ -2,7 +2,7 @@ import { Injectable, signal, WritableSignal } from '@angular/core';
 import { randomBytes, sha256Hex, toBase64 } from '../crypto';
 import { SignalMessage } from '../p2p/mesh';
 import { TAB_SESSION_ID } from '../session-id';
-import { Backend, InvalidPasswordError, PresenceMember, RoomChannel, RoomInfo, UserInfo } from './backend';
+import { Backend, cleanDisplayName, InvalidPasswordError, PresenceMember, RoomChannel, RoomInfo, UserInfo } from './backend';
 
 const USERS_KEY = 'squawk.demo.users';
 const ROOMS_KEY = 'squawk.demo.rooms';
@@ -103,6 +103,7 @@ export class LocalBackend extends Backend {
   readonly ready: Promise<void>;
   private lobbyPresence: LocalPresence | null = null;
   private lobbyRoomId: string | null = null;
+  private readonly roomPresences = new Set<LocalPresence>();
 
   constructor() {
     super();
@@ -156,6 +157,22 @@ export class LocalBackend extends Backend {
 
   async signOut() {
     this.setUser(null);
+  }
+
+  async updateDisplayName(name: string) {
+    const u = this._user();
+    if (!u) throw new Error('not signed in');
+    const clean = cleanDisplayName(name);
+    const users = load<Record<string, DemoUser>>(USERS_KEY, {});
+    if (users[u.email]) {
+      users[u.email] = { ...users[u.email]!, name: clean };
+      save(USERS_KEY, users);
+    }
+    const next = { ...u, name: clean };
+    this._user.set(next);
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify(next));
+    this.lobbyPresence?.update(this.lobbyMember(next));
+    for (const p of this.roomPresences) p.update({ sessionId: TAB_SESSION_ID, userId: next.id, name: clean });
   }
 
   private rooms(): DemoRoom[] {
@@ -221,6 +238,7 @@ export class LocalBackend extends Backend {
       { sessionId: TAB_SESSION_ID, userId: u.id, name: u.name },
       members,
     );
+    this.roomPresences.add(presence);
     const listeners: ((from: string, msg: SignalMessage) => void)[] = [];
     presence.onMessage = (m) => {
       if (m.type === 'signal' && m.to === TAB_SESSION_ID) for (const l of listeners) l(m.from, m.msg);
@@ -234,6 +252,7 @@ export class LocalBackend extends Backend {
       onSignal: (cb) => listeners.push(cb),
       leave: async () => {
         window.removeEventListener('pagehide', onHide);
+        this.roomPresences.delete(presence);
         presence.close();
       },
     };

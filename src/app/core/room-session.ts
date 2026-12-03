@@ -3,7 +3,7 @@ import { SQUAWK_CONFIG } from '../config';
 import { Backend, RoomChannel, RoomInfo, UserInfo } from './backend/backend';
 import { open, seal, sha256Hex } from './crypto';
 import { HlcClock } from './hlc';
-import { ChatMessage, FileMeta, isValidMessage, mergeHistory, missingFrom } from './message';
+import { ChatMessage, FileMeta, isValidMessage, mediaKind, mergeHistory, missingFrom } from './message';
 import { DataLayer, StreamInfo, StreamSink } from './p2p/data-layer';
 import { Mesh, PeerChannels } from './p2p/mesh';
 import { LocalStore } from './store';
@@ -57,6 +57,8 @@ const td = new TextDecoder();
 export class RoomSession {
   readonly messages = signal<ChatMessage[]>([]);
   readonly transfers = signal<Record<string, TransferState>>({});
+  /** fileId -> object URL for images/videos that are available locally. */
+  readonly previews = signal<Record<string, string>>({});
   private readonly states = signal<Record<string, RTCPeerConnectionState>>({});
   private readonly channelRef = signal<RoomChannel | null>(null);
 
@@ -131,6 +133,7 @@ export class RoomSession {
 
   async stop(): Promise<void> {
     this.stopped = true;
+    this.releasePreviews();
     this.watcher?.destroy();
     this.mesh?.closeAll();
     for (const id of this.data.connectedPeers()) this.data.detach(id);
@@ -223,6 +226,7 @@ export class RoomSession {
     for (const m of incoming) this.clock.receive(m.ts);
     const merged = mergeHistory(this.messages(), incoming, SQUAWK_CONFIG.historyLimit);
     this.messages.set(merged);
+    this.releasePreviews(new Set(merged.flatMap((m) => (m.file ? [m.file.fileId] : []))));
     void this.deps.store.putHistory(this.room.id, merged);
     for (const m of merged) {
       if (before.has(m.id) || m.kind !== 'file' || m.authorId === this.deps.user.id) continue;
@@ -234,11 +238,12 @@ export class RoomSession {
 
   private newMessage(fields: Pick<ChatMessage, 'kind' | 'text' | 'file'>): ChatMessage {
     const u = this.deps.user;
+    const name = this.deps.backend.user()?.name ?? u.name;
     return {
       id: crypto.randomUUID(),
       roomId: this.room.id,
       authorId: u.id,
-      authorName: u.name.slice(0, 40),
+      authorName: name.slice(0, 40),
       ts: this.clock.tick(),
       ...fields,
     };
@@ -262,9 +267,9 @@ export class RoomSession {
       sha256: await sha256Hex(await file.arrayBuffer()),
     };
     await this.deps.store.putFile(meta, file);
-    this.setTransfer(meta.fileId, { status: 'done', received: meta.size, size: meta.size });
     const m = this.newMessage({ kind: 'file', file: meta });
     this.ingest([m]);
+    this.markDone(meta);
     this.broadcast({ t: 'msg', m });
   }
 
@@ -274,10 +279,33 @@ export class RoomSession {
     this.transfers.update((all) => ({ ...all, [fileId]: t }));
   }
 
+  private markDone(meta: FileMeta): void {
+    this.setTransfer(meta.fileId, { status: 'done', received: meta.size, size: meta.size });
+    void this.ensurePreview(meta);
+  }
+
+  /** Creates an object URL for inline display of cached images and videos. */
+  private async ensurePreview(meta: FileMeta): Promise<void> {
+    if (!mediaKind(meta.mime) || this.previews()[meta.fileId]) return;
+    const blob = await this.deps.store.getFile(meta.fileId);
+    if (!blob || this.stopped || this.previews()[meta.fileId]) return;
+    if (!this.messages().some((m) => m.file?.fileId === meta.fileId)) return;
+    const typed = blob.type === meta.mime ? blob : new Blob([blob], { type: meta.mime });
+    const url = URL.createObjectURL(typed);
+    this.previews.update((all) => ({ ...all, [meta.fileId]: url }));
+  }
+
+  /** Releases preview URLs for files no longer in the history (or all of them). */
+  private releasePreviews(keep: Set<string> = new Set()): void {
+    const all = this.previews();
+    const gone = Object.keys(all).filter((id) => !keep.has(id));
+    if (!gone.length) return;
+    for (const id of gone) URL.revokeObjectURL(all[id]!);
+    this.previews.set(Object.fromEntries(Object.entries(all).filter(([id]) => keep.has(id))));
+  }
+
   private async markCached(meta: FileMeta): Promise<void> {
-    if (await this.deps.store.hasFile(meta.fileId)) {
-      this.setTransfer(meta.fileId, { status: 'done', received: meta.size, size: meta.size });
-    }
+    if (await this.deps.store.hasFile(meta.fileId)) this.markDone(meta);
   }
 
   /** Gets a file from the local cache or from any connected peer that holds it. */
@@ -292,7 +320,7 @@ export class RoomSession {
   private async doFetch(meta: FileMeta): Promise<Blob | null> {
     const cached = await this.deps.store.getFile(meta.fileId);
     if (cached) {
-      this.setTransfer(meta.fileId, { status: 'done', received: meta.size, size: meta.size });
+      this.markDone(meta);
       return cached;
     }
     // Try the author's sessions first, then everyone else.
@@ -304,7 +332,7 @@ export class RoomSession {
       this.setTransfer(meta.fileId, { status: 'downloading', received: 0, size: meta.size });
       const blob = await this.requestFrom(peerId, meta);
       if (blob) {
-        this.setTransfer(meta.fileId, { status: 'done', received: meta.size, size: meta.size });
+        this.markDone(meta);
         return blob;
       }
     }

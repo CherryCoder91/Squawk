@@ -128,6 +128,29 @@ try {
   await waitBubble(alice, 'hi alice!');
   log('messages exchanged');
 
+  // Bob renames himself; Alice sees the new name in the sidebar and on his earlier message.
+  await bob.bringToFront();
+  await bob.click('.topbar-user');
+  await bob.waitForSelector('input[name=displayName]');
+  await bob.$eval('input[name=displayName]', (e) => (e.value = ''));
+  await bob.type('input[name=displayName]', 'Bobby');
+  await bob.click('.dialog button[type=submit]');
+  await alice.waitForFunction(
+    () =>
+      [...document.querySelectorAll('.people li')].some((li) => li.textContent.includes('Bobby')) &&
+      [...document.querySelectorAll('.msg-meta strong')].some((s) => s.textContent.trim() === 'Bobby'),
+    { timeout: 15000, polling: 100 },
+  );
+  log('rename reached alice');
+
+  // Images are previewed inline for both sender and receiver.
+  await alice.bringToFront();
+  await (await alice.$('input[type=file]')).uploadFile(join(dirname(fileURLToPath(import.meta.url)), '..', 'public', 'squawk-mascot.png'));
+  const hasPreview = () => [...document.querySelectorAll('.media-card img')].some((i) => i.naturalWidth > 0);
+  await alice.waitForFunction(hasPreview, { timeout: 15000, polling: 100 });
+  await bob.waitForFunction(hasPreview, { timeout: 30000, polling: 100 });
+  log('image preview shown to sender and receiver');
+
   await alice.bringToFront();
   const input = await alice.$('input[type=file]');
   await input.uploadFile(filePath);

@@ -3,7 +3,7 @@ import { createClient, RealtimeChannel, SupabaseClient, User } from '@supabase/s
 import { environment } from '../../../environments/environment';
 import { SignalMessage } from '../p2p/mesh';
 import { TAB_SESSION_ID } from '../session-id';
-import { Backend, InvalidPasswordError, PresenceMember, RoomChannel, RoomInfo, UserInfo } from './backend';
+import { Backend, cleanDisplayName, InvalidPasswordError, PresenceMember, RoomChannel, RoomInfo, UserInfo } from './backend';
 
 interface RoomRow {
   id: string;
@@ -64,6 +64,8 @@ export class SupabaseBackend extends Backend {
 
   private lobbyChannel: RealtimeChannel | null = null;
   private lobbyRoomId: string | null = null;
+  /** Re-announces presence on each open room channel (after a rename). */
+  private readonly roomTrackers = new Set<() => Promise<unknown>>();
 
   constructor() {
     super();
@@ -76,7 +78,11 @@ export class SupabaseBackend extends Backend {
 
   private async setUser(u: User | null): Promise<void> {
     const prev = this._user();
-    if (prev?.id === u?.id) return;
+    if (prev?.id === u?.id) {
+      // Same account (e.g. token refresh or a rename in another tab): keep the name current.
+      if (u && toUser(u).name !== prev?.name) this._user.set(toUser(u));
+      return;
+    }
     this._user.set(u ? toUser(u) : null);
     await this.leaveLobby();
     if (u) await this.joinLobby().catch((e) => console.warn('[squawk] lobby unavailable', e));
@@ -128,6 +134,15 @@ export class SupabaseBackend extends Backend {
     await this.setUser(null);
   }
 
+  async updateDisplayName(name: string) {
+    const clean = cleanDisplayName(name);
+    const { error } = await this.sb.auth.updateUser({ data: { display_name: clean } });
+    if (error) throw error;
+    this._user.update((u) => (u ? { ...u, name: clean } : u));
+    await this.trackLobby();
+    await Promise.all([...this.roomTrackers].map((t) => t()));
+  }
+
   async listRooms(): Promise<RoomInfo[]> {
     const { data, error } = await this.sb.from('rooms').select(ROOM_COLUMNS).order('created_at', { ascending: false });
     if (error) throw error;
@@ -176,13 +191,16 @@ export class SupabaseBackend extends Backend {
       for (const l of listeners) l(p.from, p.msg);
     });
     await subscribe(ch);
-    await ch.track({ sessionId: TAB_SESSION_ID, userId: u.id, name: u.name });
+    const track = () => ch.track({ sessionId: TAB_SESSION_ID, userId: u.id, name: this._user()?.name ?? u.name });
+    await track();
+    this.roomTrackers.add(track);
     return {
       selfId: TAB_SESSION_ID,
       members: members.asReadonly(),
       send: (to, msg) => void ch.send({ type: 'broadcast', event: 'signal', payload: { from: TAB_SESSION_ID, to, msg } }),
       onSignal: (cb) => listeners.push(cb),
       leave: async () => {
+        this.roomTrackers.delete(track);
         await this.sb.removeChannel(ch);
       },
     };

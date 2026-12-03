@@ -22,6 +22,16 @@ export interface ChatMessage {
 
 export const MAX_TEXT_LENGTH = 4000;
 
+// SVG is deliberately excluded: a peer-supplied SVG opened from a blob: URL could run script in our origin.
+const PREVIEW_IMAGE = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/avif', 'image/bmp']);
+const PREVIEW_VIDEO = new Set(['video/mp4', 'video/webm', 'video/ogg', 'video/quicktime']);
+
+/** Which inline preview, if any, a file's MIME type allows. */
+export function mediaKind(mime: string): 'image' | 'video' | null {
+  const m = mime.toLowerCase().split(';')[0]!.trim();
+  return PREVIEW_IMAGE.has(m) ? 'image' : PREVIEW_VIDEO.has(m) ? 'video' : null;
+}
+
 const isStr = (v: unknown, max: number): v is string => typeof v === 'string' && v.length > 0 && v.length <= max;
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
 

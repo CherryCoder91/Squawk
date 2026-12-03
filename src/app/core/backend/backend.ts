@@ -38,6 +38,16 @@ export class InvalidPasswordError extends Error {
   }
 }
 
+export const MAX_DISPLAY_NAME = 40;
+
+/** Trims and validates a display name; throws with a user-facing message if invalid. */
+export function cleanDisplayName(name: string): string {
+  const clean = name.replace(/\s+/g, ' ').trim();
+  if (!clean) throw new Error('Display name cannot be empty');
+  if (clean.length > MAX_DISPLAY_NAME) throw new Error(`Display name must be ${MAX_DISPLAY_NAME} characters or fewer`);
+  return clean;
+}
+
 /**
  * Everything Squawk needs from infrastructure: identity, room metadata, presence and signaling.
  * Message content never goes through the backend.
@@ -55,6 +65,8 @@ export abstract class Backend {
   abstract signUp(email: string, password: string, name: string): Promise<{ needsConfirmation: boolean }>;
   abstract signIn(email: string, password: string): Promise<void>;
   abstract signOut(): Promise<void>;
+  /** Changes the visible name; presence in the lobby and open rooms updates immediately. */
+  abstract updateDisplayName(name: string): Promise<void>;
 
   abstract listRooms(): Promise<RoomInfo[]>;
   abstract createRoom(name: string, password: string | null, maxPeers: number): Promise<RoomInfo>;

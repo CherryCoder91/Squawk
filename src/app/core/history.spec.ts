@@ -1,5 +1,5 @@
 import { compareHlc, HlcClock, MAX_CLOCK_DRIFT_MS } from './hlc';
-import { ChatMessage, isValidMessage, mergeHistory, missingFrom } from './message';
+import { ChatMessage, isValidMessage, mediaKind, mergeHistory, missingFrom } from './message';
 
 const msg = (id: string, p: number, c = 0): ChatMessage => ({
   id,
@@ -59,5 +59,19 @@ describe('history', () => {
     expect(isValidMessage({ ...msg('a', 1), text: '' }, 'r1')).toBe(false);
     expect(isValidMessage({ ...msg('a', 1), kind: 'file', file: { fileId: 'f', name: 'x', size: 1, mime: '', sha256: 'nope' } }, 'r1')).toBe(false);
     expect(isValidMessage({ ...msg('a', 1), ts: { p: -1, c: 0 } }, 'r1')).toBe(false);
+  });
+});
+
+describe('mediaKind', () => {
+  it('previews common images, GIFs and videos', () => {
+    expect(mediaKind('image/gif')).toBe('image');
+    expect(mediaKind('IMAGE/PNG')).toBe('image');
+    expect(mediaKind('video/mp4; codecs="avc1"')).toBe('video');
+  });
+
+  it('never previews SVG or other types', () => {
+    expect(mediaKind('image/svg+xml')).toBeNull();
+    expect(mediaKind('text/html')).toBeNull();
+    expect(mediaKind('application/octet-stream')).toBeNull();
   });
 });
