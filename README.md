@@ -13,6 +13,10 @@ sign-in, the room list, presence and the WebRTC handshake.
 - Files are sent in chunks, checked with SHA-256 and cached locally. Any online member who has a file can
   serve it to others.
 - A general-purpose data channel layer (typed streams plus unreliable datagrams) for future real-time features.
+- **Voice, video and screen sharing:** press **Unmute** to join the room's voice chat, then mute or unmute yourself
+  at any time. Camera and screen sharing are separate toggles, and everyone can be on voice and video at once.
+  One person can share their screen at a time (`maxScreenShares`). The sidebar and video tiles show who is
+  muted, on camera or sharing.
 
 ## Architecture
 
@@ -67,6 +71,26 @@ const stream = await session.data.openStream(peerId, 'whiteboard', { boardId });
 Streams are multiplexed fairly (round-robin, with backpressure) on the `data` channel. In password
 rooms, every frame is encrypted with the header as additional authenticated data.
 
+### Voice, video and screen sharing
+
+Media tracks ride on the same peer connections as the data channels ([`core/media.ts`](src/app/core/media.ts)).
+Turning something on the first time adds a track, and the mesh renegotiates using perfect negotiation.
+Later toggles reuse the same RTP sender via `replaceTrack`, so no extra signaling is needed.
+
+Each participant announces a small `media` state over the `chat` channel: in voice, muted, camera,
+screen, and a stream id per kind. Receivers use this to tell the incoming mic, camera and screen streams
+apart and to show mute and camera badges.
+
+- **Voice:** muting disables the track, which keeps the connection but sends silence. **Leave** releases the
+  microphone. You hear others only after joining voice; that click is also what lets the browser play
+  audio.
+- **Screen sharing limit:** there is no coordinator. If two people start sharing at the same moment, everyone
+  ranks the sharers by start time, and the later one stops automatically.
+- **Encryption:** media is always DTLS-SRTP encrypted end to end between peers, and a TURN relay can't
+  decrypt it. Password rooms don't add a second layer to media.
+- **Bandwidth:** in a full mesh every camera is uploaded once per peer. With 8 people on video, each person
+  uploads 7 streams. Cameras default to 640×360 and screens to 15 fps (`SQUAWK_CONFIG.media`).
+
 ## Run it locally
 
 ```bash
@@ -117,7 +141,7 @@ The app uses hash routing (`/#/room/…`), so no server rewrites are needed.
 
 ## Configuration
 
-All tunables live in [`src/app/config.ts`](src/app/config.ts): `historyLimit` (25), `maxPeers` (8),
+All tunables live in [`src/app/config.ts`](src/app/config.ts): `historyLimit` (25), `maxPeers` (8), `maxScreenShares` (1), `media` constraints,
 `chunkSize`, `maxFileMb`, `autoDownloadMb`, `fileCacheLimitMb`, backpressure thresholds, PBKDF2
 iterations, timeouts and the data channel profiles.
 

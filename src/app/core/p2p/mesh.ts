@@ -19,6 +19,8 @@ export interface SignalingTransport {
 export type PeerChannels = Record<DataChannelProfile, RTCDataChannel>;
 
 export interface MeshEvents {
+  /** A new RTCPeerConnection exists for this peer (also after a retry); attach media here. */
+  onLinkCreated?(peerId: string, pc: RTCPeerConnection): void;
   /** All negotiated channels are open. */
   onReady(peerId: string, channels: PeerChannels): void;
   onClosed(peerId: string): void;
@@ -170,6 +172,7 @@ export class Mesh {
       },
     );
     this.links.set(peerId, link);
+    this.events.onLinkCreated?.(peerId, link.pc);
     this.timers.set(
       peerId,
       setTimeout(() => {

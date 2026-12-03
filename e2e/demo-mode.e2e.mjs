@@ -36,6 +36,10 @@ const browser = await puppeteer.launch({
     '--disable-background-timer-throttling',
     '--disable-renderer-backgrounding',
     '--disable-backgrounding-occluded-windows',
+    // Fake camera/mic/screen so call features can be exercised headlessly.
+    '--use-fake-ui-for-media-stream',
+    '--use-fake-device-for-media-stream',
+    '--auto-select-desktop-capture-source=Entire screen',
   ],
 });
 const log = (...a) => console.log('[e2e]', ...a);
@@ -203,6 +207,49 @@ try {
   await send(dave, 'public hello');
   await waitBubble(bob, 'public hello');
   log('public room works');
+
+  // Calls between Bob and Dave in the public room.
+  const callBtn = async (p, label) => {
+    await p.bringToFront();
+    await p.evaluate((l) => [...document.querySelectorAll('.call-btn')].find((b) => b.textContent.trim() === l).click(), label);
+  };
+  const waitFor = (p, fn, arg) => p.waitForFunction(fn, { timeout: 30000, polling: 100 }, arg);
+  const hasIcon = (title) => !!document.querySelector(`.people sq-icon[title="${title}"]`);
+
+  await callBtn(dave, 'Unmute');
+  await waitFor(bob, hasIcon, 'In voice, unmuted');
+  log('dave joined voice; bob sees him unmuted');
+  await callBtn(dave, 'Mute');
+  await waitFor(bob, hasIcon, 'In voice, muted');
+  log('bob sees dave muted');
+
+  await callBtn(bob, 'Unmute');
+  const liveAudio = () => [...document.querySelectorAll('audio')].some((a) => a.srcObject?.getAudioTracks()[0]?.readyState === 'live');
+  await waitFor(bob, liveAudio);
+  await waitFor(dave, liveAudio);
+  log('both in voice and hearing each other');
+
+  const playingTiles = () => [...document.querySelectorAll('.tiles video')].filter((v) => v.videoWidth > 0).length;
+  await callBtn(dave, 'Video');
+  await callBtn(bob, 'Video');
+  await waitFor(bob, (n) => [...document.querySelectorAll('.tiles video')].filter((v) => v.videoWidth > 0).length >= n, 2);
+  await waitFor(dave, (n) => [...document.querySelectorAll('.tiles video')].filter((v) => v.videoWidth > 0).length >= n, 2);
+  log('video flowing both ways:', await bob.evaluate(playingTiles), 'tiles');
+
+  await callBtn(dave, 'Share');
+  await waitFor(bob, () => document.querySelector('.tile-screen video')?.videoWidth > 0);
+  const bobShareDisabled = await bob.evaluate(() => [...document.querySelectorAll('.call-btn')].find((b) => b.textContent.trim() === 'Share').disabled);
+  if (!bobShareDisabled) throw new Error('second screen share should be blocked');
+  log('dave sharing screen; bob cannot start a second share');
+  await bob.bringToFront();
+  await bob.screenshot({ path: join(OUT, 'e2e-call.png') });
+
+  await callBtn(dave, 'Stop share');
+  await waitFor(bob, () => !document.querySelector('.tile-screen') &&
+    ![...document.querySelectorAll('.call-btn')].find((b) => b.textContent.trim() === 'Share').disabled);
+  await callBtn(dave, 'Video');
+  await waitFor(bob, (n) => document.querySelectorAll('.tiles .tile').length === n, 1);
+  log('screen share and camera turned off cleanly');
 
   console.log('RESULT: PASS');
 } catch (e) {

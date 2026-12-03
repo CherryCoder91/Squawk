@@ -4,6 +4,8 @@ import { Backend, RoomChannel, RoomInfo, UserInfo } from './backend/backend';
 import { open, seal, sha256Hex } from './crypto';
 import { HlcClock } from './hlc';
 import { ChatMessage, FileMeta, isValidMessage, mediaKind, mergeHistory, missingFrom } from './message';
+import { isValidMediaState, MediaState, RoomMedia } from './media';
+import { TAB_SESSION_ID } from './session-id';
 import { DataLayer, StreamInfo, StreamSink } from './p2p/data-layer';
 import { Mesh, PeerChannels } from './p2p/mesh';
 import { LocalStore } from './store';
@@ -14,7 +16,8 @@ type ChatWire =
   | { t: 'hist-summary'; ids: string[] }
   | { t: 'hist-delta'; msgs: ChatMessage[] }
   | { t: 'file-request'; fileId: string }
-  | { t: 'file-missing'; fileId: string };
+  | { t: 'file-missing'; fileId: string }
+  | { t: 'media'; s: MediaState };
 
 export type PeerState = 'you' | 'connecting' | 'connected' | 'failed';
 
@@ -83,6 +86,8 @@ export class RoomSession {
 
   /** General-purpose data layer; future real-time features register their own kinds here. */
   readonly data: DataLayer;
+  /** Voice, camera and screen sharing over the same peer connections. */
+  readonly media = new RoomMedia(TAB_SESSION_ID, (s) => this.broadcast({ t: 'media', s }));
   private readonly clock = new HlcClock();
   private readonly chat = new Map<string, RTCDataChannel>();
   private readonly pending = new Map<string, PendingFetch>();
@@ -114,6 +119,7 @@ export class RoomSession {
     }
     this.channelRef.set(channel);
     this.mesh = new Mesh(channel, this.deps.iceServers, {
+      onLinkCreated: (id, pc) => this.media.attachPeer(id, pc),
       onReady: (id, ch) => this.onPeerReady(id, ch),
       onClosed: (id) => this.onPeerClosed(id),
       onState: (id, s) => this.states.update((all) => ({ ...all, [id]: s })),
@@ -133,6 +139,7 @@ export class RoomSession {
 
   async stop(): Promise<void> {
     this.stopped = true;
+    this.media.stop();
     this.releasePreviews();
     this.watcher?.destroy();
     this.mesh?.closeAll();
@@ -159,9 +166,11 @@ export class RoomSession {
     ch.chat.onclose = () => this.onPeerClosed(peerId);
     this.data.attach(peerId, ch.data, ch.realtime);
     void this.send(peerId, { t: 'hist-summary', ids: this.messages().map((m) => m.id) });
+    void this.send(peerId, { t: 'media', s: this.media.local() });
   }
 
   private onPeerClosed(peerId: string): void {
+    this.media.detachPeer(peerId);
     if (!this.chat.delete(peerId)) return;
     this.data.detach(peerId);
     this.states.update((all) => ({ ...all }));
@@ -217,6 +226,9 @@ export class RoomSession {
         if (p?.peerId === peerId) this.finishFetch(p, null);
         break;
       }
+      case 'media':
+        if (isValidMediaState(wire.s)) this.media.receiveState(peerId, wire.s);
+        break;
     }
   }
 

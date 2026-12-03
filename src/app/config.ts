@@ -20,6 +20,13 @@ export const SQUAWK_CONFIG = {
   /** Give up on a peer that has not connected within this time and retry. */
   connectTimeoutMs: 20_000,
   fileRequestTimeoutMs: 10_000,
+  /** How many people may share their screen in a room at once. */
+  maxScreenShares: 1,
+  media: {
+    audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+    camera: { width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ideal: 24, max: 30 } },
+    screen: { frameRate: { ideal: 15, max: 30 } },
+  } satisfies Record<string, MediaTrackConstraints>,
   /**
    * Negotiated data channels created on every peer connection. Both sides create them with the
    * same ids, so no in-band announcement is needed. Add profiles here for new real-time features.

@@ -22,6 +22,7 @@ import { forgetRoomKey, recallRoomKey, rememberRoomKey } from '../core/room-keys
 import { RoomSession } from '../core/room-session';
 import { TAB_SESSION_ID } from '../core/session-id';
 import { LocalStore } from '../core/store';
+import { CallControls, CallStage, Icon } from './call';
 
 type Phase = 'loading' | 'password' | 'joining' | 'ready' | 'full' | 'missing' | 'error';
 
@@ -34,7 +35,7 @@ export function formatBytes(n: number): string {
 @Component({
   selector: 'sq-room',
   host: { class: 'route-fill' },
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, CallControls, CallStage, Icon],
   template: `
     @switch (phase()) {
       @case ('loading') { <p class="center muted">Finding the room…</p> }
@@ -72,7 +73,10 @@ export function formatBytes(n: number): string {
             <header class="room-head">
               <a routerLink="/" class="btn btn-ghost" aria-label="Back to rooms">←</a>
               <h1>@if (room()?.isPrivate) { <span title="End-to-end encrypted">🔒</span> } {{ room()?.name }}</h1>
+              <span class="spacer"></span>
+              <sq-call-controls [session]="s" />
             </header>
+            <sq-call-stage [session]="s" [selfName]="myName()" />
             <ol class="messages" #scroller aria-live="polite">
               @if (s.messages().length === 0) {
                 <li class="empty empty-small"><img src="squawk-mascot.png" alt="" /><p class="muted">No squawks yet. Say hello!</p></li>
@@ -150,8 +154,18 @@ export function formatBytes(n: number): string {
             <h2>In the room <span class="muted">{{ s.peers().length }}/{{ room()?.maxPeers }}</span></h2>
             <ul class="people">
               @for (p of s.peers(); track p.sessionId) {
-                <li><span [class]="'dot dot-' + p.state"></span>{{ p.name }}
-                  <span class="muted small">{{ p.state === 'you' ? '(you)' : p.state === 'connected' ? '' : p.state }}</span></li>
+                @let ms = p.state === 'you' ? s.media.local() : s.media.remote()[p.sessionId];
+                <li><span [class]="'dot dot-' + p.state"></span><span class="person-name">{{ p.name }}</span>
+                  <span class="muted small">{{ p.state === 'you' ? '(you)' : p.state === 'connected' ? '' : p.state }}</span>
+                  <span class="person-media">
+                    @if (ms?.screen) { <sq-icon name="screen" [size]="16" title="Sharing their screen" class="media-on" /> }
+                    @if (ms?.cam) { <sq-icon name="cam" [size]="16" title="Camera on" class="media-on" /> }
+                    @if (ms?.voice) {
+                      <sq-icon [name]="ms!.muted ? 'micOff' : 'mic'" [size]="16" [class]="ms!.muted ? 'media-muted' : 'media-on'"
+                               [title]="ms!.muted ? 'In voice, muted' : 'In voice, unmuted'" />
+                    }
+                  </span>
+                </li>
               }
             </ul>
             <p class="hint">Messages and files travel directly between browsers. The last {{ historyLimit }} messages are kept by the people here.</p>
@@ -183,6 +197,7 @@ export class RoomPage implements OnDestroy {
   protected readonly historyLimit = SQUAWK_CONFIG.historyLimit;
   protected readonly maxText = MAX_TEXT_LENGTH;
   protected readonly myId = this.backend.user()?.id;
+  protected readonly myName = computed(() => this.backend.user()?.name ?? 'You');
   protected password = (history.state as { password?: string } | null)?.password ?? '';
   protected readonly text = signal('');
   private readonly scroller = viewChild<ElementRef<HTMLElement>>('scroller');
