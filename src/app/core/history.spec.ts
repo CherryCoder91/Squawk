@@ -1,5 +1,5 @@
 import { compareHlc, HlcClock, MAX_CLOCK_DRIFT_MS } from './hlc';
-import { ChatMessage, isValidMessage, mediaKind, mergeHistory, missingFrom } from './message';
+import { ChatMessage, isValidMessage, mediaKind, mergeHistory, missingFrom, tombstoneFor } from './message';
 
 const msg = (id: string, p: number, c = 0): ChatMessage => ({
   id,
@@ -73,5 +73,32 @@ describe('mediaKind', () => {
     expect(mediaKind('image/svg+xml')).toBeNull();
     expect(mediaKind('text/html')).toBeNull();
     expect(mediaKind('application/octet-stream')).toBeNull();
+  });
+});
+
+describe('message deletion', () => {
+  it('lets the author tombstone replace the original, in either merge direction', () => {
+    const original = msg('a', 1);
+    const tomb = tombstoneFor(original);
+    expect(mergeHistory([original], [tomb], 25)).toEqual([tomb]);
+    expect(mergeHistory([tomb], [original], 25)).toEqual([tomb]);
+  });
+
+  it('ignores tombstones claiming a different author', () => {
+    const original = msg('a', 1);
+    const forged = { ...tombstoneFor(original), authorId: 'someone-else' };
+    expect(mergeHistory([original], [forged], 25)).toEqual([original]);
+  });
+
+  it('sends tombstones to peers that still hold the undeleted message', () => {
+    const mine = [tombstoneFor(msg('a', 1)), msg('b', 2)];
+    expect(missingFrom(mine, ['a', 'b']).map((m) => m.id)).toEqual(['a']);
+    expect(missingFrom(mine, ['a', 'b'], ['a'])).toEqual([]);
+  });
+
+  it('only accepts content-free tombstones', () => {
+    const tomb = tombstoneFor(msg('a', 1));
+    expect(isValidMessage(tomb, 'r1')).toBe(true);
+    expect(isValidMessage({ ...tomb, text: 'sneaky' }, 'r1')).toBe(false);
   });
 });

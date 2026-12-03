@@ -3,7 +3,7 @@ import { SQUAWK_CONFIG } from '../config';
 import { Backend, RoomChannel, RoomInfo, UserInfo } from './backend/backend';
 import { open, seal, sha256Hex } from './crypto';
 import { HlcClock } from './hlc';
-import { ChatMessage, FileMeta, isValidMessage, mediaKind, mergeHistory, missingFrom } from './message';
+import { ChatMessage, FileMeta, isValidMessage, mediaKind, mergeHistory, missingFrom, tombstoneFor } from './message';
 import { isValidMediaState, MediaState, RoomMedia } from './media';
 import { TAB_SESSION_ID } from './session-id';
 import { DataLayer, StreamInfo, StreamSink } from './p2p/data-layer';
@@ -13,7 +13,7 @@ import { LocalStore } from './store';
 /** Control and chat messages on the reliable `chat` channel. */
 type ChatWire =
   | { t: 'msg'; m: ChatMessage }
-  | { t: 'hist-summary'; ids: string[] }
+  | { t: 'hist-summary'; ids: string[]; deleted?: string[] }
   | { t: 'hist-delta'; msgs: ChatMessage[] }
   | { t: 'file-request'; fileId: string }
   | { t: 'file-missing'; fileId: string }
@@ -165,7 +165,7 @@ export class RoomSession {
     ch.chat.onmessage = (ev) => void this.onChat(peerId, ev.data).catch(() => undefined);
     ch.chat.onclose = () => this.onPeerClosed(peerId);
     this.data.attach(peerId, ch.data, ch.realtime);
-    void this.send(peerId, { t: 'hist-summary', ids: this.messages().map((m) => m.id) });
+    void this.send(peerId, this.historySummary());
     void this.send(peerId, { t: 'media', s: this.media.local() });
   }
 
@@ -209,8 +209,10 @@ export class RoomSession {
         break;
       case 'hist-summary': {
         if (!Array.isArray(wire.ids)) return;
-        const ids = wire.ids.slice(0, SQUAWK_CONFIG.historyLimit * 4).filter((i) => typeof i === 'string');
-        const delta = missingFrom(this.messages(), ids);
+        const cap = SQUAWK_CONFIG.historyLimit * 4;
+        const ids = wire.ids.slice(0, cap).filter((i) => typeof i === 'string');
+        const deleted = Array.isArray(wire.deleted) ? wire.deleted.slice(0, cap).filter((i) => typeof i === 'string') : [];
+        const delta = missingFrom(this.messages(), ids, deleted);
         if (delta.length) void this.send(peerId, { t: 'hist-delta', msgs: delta });
         break;
       }
@@ -234,16 +236,37 @@ export class RoomSession {
 
   private ingest(incoming: ChatMessage[]): void {
     if (!incoming.length) return;
-    const before = new Set(this.messages().map((m) => m.id));
+    const previous = new Map(this.messages().map((m) => [m.id, m]));
     for (const m of incoming) this.clock.receive(m.ts);
     const merged = mergeHistory(this.messages(), incoming, SQUAWK_CONFIG.historyLimit);
     this.messages.set(merged);
     this.releasePreviews(new Set(merged.flatMap((m) => (m.file ? [m.file.fileId] : []))));
     void this.deps.store.putHistory(this.room.id, merged);
     for (const m of merged) {
-      if (before.has(m.id) || m.kind !== 'file' || m.authorId === this.deps.user.id) continue;
+      const old = previous.get(m.id);
+      // A file message turned into a tombstone: drop our cached copy so we stop serving it.
+      const goneFileId = m.kind === 'deleted' ? old?.file?.fileId : undefined;
+      if (goneFileId) {
+        void this.deps.store.deleteFile(goneFileId);
+        this.transfers.update(({ [goneFileId]: _gone, ...rest }) => rest);
+      }
+      if (old || m.kind !== 'file' || m.authorId === this.deps.user.id) continue;
       if (m.file!.size <= SQUAWK_CONFIG.autoDownloadMb * 1024 * 1024) void this.fetchFile(m.file!);
     }
+  }
+
+  /** Deletes one of your own messages for everyone (including people who sync it later). */
+  deleteMessage(id: string): void {
+    const m = this.messages().find((x) => x.id === id);
+    if (!m || m.kind === 'deleted' || m.authorId !== this.deps.user.id) return;
+    const tomb = tombstoneFor(m);
+    this.ingest([tomb]);
+    this.broadcast({ t: 'msg', m: tomb });
+  }
+
+  private historySummary(): ChatWire {
+    const msgs = this.messages();
+    return { t: 'hist-summary', ids: msgs.map((m) => m.id), deleted: msgs.filter((m) => m.kind === 'deleted').map((m) => m.id) };
   }
 
   // ---- sending -----------------------------------------------------------------------------
@@ -400,6 +423,8 @@ export class RoomSession {
   private async verifyAndStore(p: PendingFetch, blob: Blob): Promise<void> {
     const ok = blob.size === p.meta.size && (await sha256Hex(await blob.arrayBuffer())) === p.meta.sha256;
     if (!ok) return this.finishFetch(p, null);
+    // The message may have been deleted while we were downloading it.
+    if (!this.messages().some((m) => m.file?.fileId === p.meta.fileId)) return this.finishFetch(p, null);
     await this.deps.store.putFile(p.meta, blob);
     this.finishFetch(p, blob);
   }

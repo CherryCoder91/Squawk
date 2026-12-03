@@ -22,6 +22,7 @@ import { forgetRoomKey, recallRoomKey, rememberRoomKey } from '../core/room-keys
 import { RoomSession } from '../core/room-session';
 import { TAB_SESSION_ID } from '../core/session-id';
 import { LocalStore } from '../core/store';
+import { Sounds } from '../core/sounds';
 import { CallControls, CallStage, Icon } from './call';
 
 type Phase = 'loading' | 'password' | 'joining' | 'ready' | 'full' | 'missing' | 'error';
@@ -87,7 +88,10 @@ export function formatBytes(n: number): string {
                   @if (prev?.authorId !== m.authorId) {
                     <div class="msg-meta"><strong>{{ authorName(m) }}</strong> <time>{{ time(m) }}</time></div>
                   }
-                  @if (m.kind === 'text') {
+                  <div class="msg-row">
+                  @if (m.kind === 'deleted') {
+                    <div class="bubble bubble-deleted">This message was deleted</div>
+                  } @else if (m.kind === 'text') {
                     <div class="bubble">{{ m.text }}</div>
                   } @else {
                     @let f = m.file!;
@@ -135,6 +139,20 @@ export function formatBytes(n: number): string {
                       </div>
                     }
                   }
+                  @if (m.authorId === myId && m.kind !== 'deleted') {
+                    @if (confirmDelete() === m.id) {
+                      <span class="msg-confirm" role="group" aria-label="Confirm delete">
+                        <button type="button" class="btn btn-danger btn-small" (click)="deleteMessage(m.id)">Delete</button>
+                        <button type="button" class="btn btn-ghost btn-small" (click)="confirmDelete.set(null)">Cancel</button>
+                      </span>
+                    } @else {
+                      <button type="button" class="msg-action" title="Delete message" aria-label="Delete message"
+                              (click)="confirmDelete.set(m.id)">
+                        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                      </button>
+                    }
+                  }
+                  </div>
                 </li>
               }
             </ol>
@@ -169,6 +187,10 @@ export function formatBytes(n: number): string {
               }
             </ul>
             <p class="hint">Messages and files travel directly between browsers. The last {{ historyLimit }} messages are kept by the people here.</p>
+            <button type="button" class="btn btn-ghost btn-small sound-toggle" [attr.aria-pressed]="sounds.enabled()" (click)="sounds.toggle()"
+                    [title]="sounds.enabled() ? 'Turn off join/leave sounds' : 'Turn on join/leave sounds'">
+              {{ sounds.enabled() ? '🔔 Join/leave sounds on' : '🔕 Join/leave sounds off' }}
+            </button>
           </aside>
           @if (dragging()) { <div class="drop-overlay">Drop to share</div> }
         </section>
@@ -193,6 +215,8 @@ export class RoomPage implements OnDestroy {
   protected readonly error = signal('');
   protected readonly dragging = signal(false);
   protected readonly lightbox = signal<{ url: string; name: string } | null>(null);
+  protected readonly confirmDelete = signal<string | null>(null);
+  protected readonly sounds = inject(Sounds);
   protected readonly media = mediaKind;
   protected readonly historyLimit = SQUAWK_CONFIG.historyLimit;
   protected readonly maxText = MAX_TEXT_LENGTH;
@@ -203,6 +227,9 @@ export class RoomPage implements OnDestroy {
   private readonly scroller = viewChild<ElementRef<HTMLElement>>('scroller');
   private readonly messageCount = computed(() => this.session()?.messages().length ?? 0);
   private destroyed = false;
+  /** Sessions present last time we looked; null until the initial roster has settled. */
+  private knownPeers: Set<string> | null = null;
+  private soundsArmed = false;
 
   constructor() {
     history.replaceState({ ...history.state, password: undefined }, '');
@@ -210,6 +237,19 @@ export class RoomPage implements OnDestroy {
       this.messageCount();
       const el = this.scroller()?.nativeElement;
       if (el) queueMicrotask(() => (el.scrollTop = el.scrollHeight));
+    });
+    // Chirp when someone joins or leaves, but not for everyone already here when we arrive.
+    effect(() => {
+      const s = this.session();
+      if (!s || this.phase() !== 'ready') return;
+      const now = new Set(s.peers().filter((p) => p.state !== 'you').map((p) => p.sessionId));
+      if (this.soundsArmed && this.knownPeers) {
+        const joined = [...now].some((id) => !this.knownPeers!.has(id));
+        const left = [...this.knownPeers].some((id) => !now.has(id));
+        if (joined) this.sounds.play('join');
+        else if (left) this.sounds.play('leave');
+      }
+      this.knownPeers = now;
     });
     queueMicrotask(() => void this.init());
   }
@@ -274,6 +314,8 @@ export class RoomPage implements OnDestroy {
     this.backend.setLobbyLocation(room.id);
     await session.start();
     if (!this.destroyed) this.phase.set('ready');
+    // Presence arrives in a burst right after joining; only start chirping once it has settled.
+    setTimeout(() => (this.soundsArmed = true), SQUAWK_CONFIG.joinSoundGraceMs);
   }
 
   private fail(e: unknown) {
@@ -289,6 +331,11 @@ export class RoomPage implements OnDestroy {
 
   protected time(m: ChatMessage): string {
     return new Date(m.ts.p).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  }
+
+  protected deleteMessage(id: string) {
+    this.confirmDelete.set(null);
+    this.session()?.deleteMessage(id);
   }
 
   /** Shows an author's current name when they're online, otherwise the name they sent with. */

@@ -22,6 +22,8 @@ export const SQUAWK_CONFIG = {
   fileRequestTimeoutMs: 10_000,
   /** How many people may share their screen in a room at once. */
   maxScreenShares: 1,
+  /** After entering a room, wait this long before join/leave sounds play (initial presence burst). */
+  joinSoundGraceMs: 1500,
   media: {
     audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
     camera: { width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ideal: 24, max: 30 } },

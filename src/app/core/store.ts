@@ -40,6 +40,10 @@ export class LocalStore {
     return (await (await this.open()).getKey('files', fileId)) !== undefined;
   }
 
+  async deleteFile(fileId: string): Promise<void> {
+    await (await this.open()).delete('files', fileId);
+  }
+
   async getFile(fileId: string): Promise<Blob | null> {
     const db = await this.open();
     const f = await db.get('files', fileId);

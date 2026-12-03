@@ -51,6 +51,15 @@ async function tab(name) {
   await p.setViewport({ width: 1200, height: 800 });
   p.on('pageerror', (e) => errors.push(`${name}: ${e.message}`));
   p.on('console', (m) => m.type() === 'error' && errors.push(`${name} console: ${m.text()}`));
+  // Record the notification chirps (join starts at 660 Hz, leave at 1320 Hz).
+  await p.evaluateOnNewDocument(() => {
+    window.__chirps = [];
+    const orig = AudioParam.prototype.setValueAtTime;
+    AudioParam.prototype.setValueAtTime = function (value, time) {
+      if (value === 660 || value === 1320) window.__chirps.push(value === 660 ? 'join' : 'leave');
+      return orig.call(this, value, time);
+    };
+  });
   // Start at the root so the signed-out redirect to the login page is exercised.
   await p.goto(URL, { waitUntil: 'networkidle0' });
   return p;
@@ -113,6 +122,8 @@ try {
   await alice.click('.dialog button[type=submit]');
   await alice.waitForSelector('.composer');
   log('alice created private room');
+  // Let Alice's initial roster settle so Bob's arrival counts as a join (and chirps).
+  await new Promise((r) => setTimeout(r, 2000));
 
   await joinRoom(bob, 'The Nest', 'wrong-pass');
   await bob.bringToFront();
@@ -131,6 +142,25 @@ try {
   await send(bob, 'hi alice!');
   await waitBubble(alice, 'hi alice!');
   log('messages exchanged');
+  await alice.waitForFunction(() => window.__chirps.includes('join'), { timeout: 10000, polling: 100 });
+  log('alice heard bob join');
+
+  // Bob deletes a message; Alice sees the placeholder instead of the text.
+  await send(bob, 'oops wrong room');
+  await waitBubble(alice, 'oops wrong room');
+  await waitBubble(bob, 'oops wrong room');
+  await bob.bringToFront();
+  await bob.evaluate(() => {
+    const li = [...document.querySelectorAll('.msg')].find((l) => l.textContent.includes('oops wrong room'));
+    li.querySelector('.msg-action').click();
+  });
+  await bob.waitForSelector('.msg-confirm .btn-danger');
+  await bob.click('.msg-confirm .btn-danger');
+  await alice.waitForFunction(
+    () => !document.body.innerText.includes('oops wrong room') && !!document.querySelector('.bubble-deleted'),
+    { timeout: 15000, polling: 100 },
+  );
+  log('deleted message removed for alice');
 
   // Bob renames himself; Alice sees the new name in the sidebar and on his earlier message.
   await bob.bringToFront();
@@ -180,9 +210,14 @@ try {
   await waitBubble(carol, 'hi alice!');
   await waitBubble(carol, 'squawk-test.bin');
   log('carol synced history:', await bubbles(carol));
+  if ((await bubbles(carol)).some((b) => b.includes('oops wrong room'))) throw new Error('carol received a deleted message');
+  if (!(await carol.$('.bubble-deleted'))) throw new Error('carol did not receive the deletion');
+  log('carol synced the deletion, not the original');
 
   // Alice (the file author) leaves; Dave can still get history and the file from Bob/Carol.
   await alice.close();
+  await bob.waitForFunction(() => window.__chirps.includes('leave'), { timeout: 20000, polling: 200 });
+  log('bob heard alice leave');
   const dave = await tab('dave');
   await signUp(dave, 'Dave');
   await joinRoom(dave, 'The Nest', 'polly123');

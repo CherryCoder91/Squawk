@@ -15,7 +15,8 @@ export interface ChatMessage {
   authorId: string;
   authorName: string;
   ts: Hlc;
-  kind: 'text' | 'file';
+  /** 'deleted' is a tombstone: it replaces the original so the deletion survives history sync. */
+  kind: 'text' | 'file' | 'deleted';
   text?: string;
   file?: FileMeta;
 }
@@ -68,23 +69,40 @@ export function isValidMessage(v: unknown, roomId: string): v is ChatMessage {
   }
   if (m['kind'] === 'text') return isStr(m['text'], MAX_TEXT_LENGTH);
   if (m['kind'] === 'file') return isFileMeta(m['file']);
+  if (m['kind'] === 'deleted') return m['text'] === undefined && m['file'] === undefined;
   return false;
+}
+
+/** The tombstone that replaces a deleted message (same id/author/timestamp, no content). */
+export function tombstoneFor(m: ChatMessage): ChatMessage {
+  return { id: m.id, roomId: m.roomId, authorId: m.authorId, authorName: m.authorName, ts: m.ts, kind: 'deleted' };
 }
 
 export function compareMessages(a: ChatMessage, b: ChatMessage): number {
   return compareHlc(a.ts, b.ts) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 }
 
-/** Union by id, ordered by (hlc, id), trimmed to the newest `limit` messages. */
+/**
+ * Union by id, ordered by (hlc, id), trimmed to the newest `limit` messages. On an id collision
+ * the local copy wins, except that a tombstone from the same author replaces the original.
+ */
 export function mergeHistory(local: ChatMessage[], incoming: ChatMessage[], limit: number): ChatMessage[] {
   const byId = new Map<string, ChatMessage>();
   for (const m of local) byId.set(m.id, m);
-  for (const m of incoming) if (!byId.has(m.id)) byId.set(m.id, m);
+  for (const m of incoming) {
+    const cur = byId.get(m.id);
+    if (!cur) byId.set(m.id, m);
+    else if (m.kind === 'deleted' && cur.kind !== 'deleted' && m.authorId === cur.authorId) byId.set(m.id, m);
+  }
   return [...byId.values()].sort(compareMessages).slice(-limit);
 }
 
-/** Messages we hold that a peer (who told us their ids) is missing. */
-export function missingFrom(mine: ChatMessage[], theirIds: Iterable<string>): ChatMessage[] {
+/**
+ * Messages a peer needs from us: ones they don't have, plus tombstones for messages they still
+ * hold undeleted (they tell us their ids and which of those are deleted).
+ */
+export function missingFrom(mine: ChatMessage[], theirIds: Iterable<string>, theirDeleted: Iterable<string> = []): ChatMessage[] {
   const have = new Set(theirIds);
-  return mine.filter((m) => !have.has(m.id));
+  const deleted = new Set(theirDeleted);
+  return mine.filter((m) => !have.has(m.id) || (m.kind === 'deleted' && !deleted.has(m.id)));
 }

@@ -17,6 +17,9 @@ sign-in, the room list, presence and the WebRTC handshake.
   at any time. Camera and screen sharing are separate toggles, and everyone can be on voice and video at once.
   One person can share their screen at a time (`maxScreenShares`). The sidebar and video tiles show who is
   muted, on camera or sharing.
+- **Deleting messages:** you can delete your own messages. A deletion is stored as a tombstone that travels
+  with history sync, so people who were offline also lose the message, and any cached file is removed.
+- **Join/leave chirps:** synthesised sounds when people enter or leave a room, with a toggle in the room sidebar.
 
 ## Architecture
 
@@ -160,7 +163,8 @@ npm start & npm run e2e   # multi-tab browser test in demo mode (needs Chrome; s
 - Message history is stored unencrypted in each member's IndexedDB.
 - Peers are untrusted: every incoming message is validated, and live messages must come from their
   author's connection. Messages relayed during history sync can't be attributed cryptographically, since
-  messages aren't signed.
+  messages aren't signed. Tombstones are only accepted if they match the original message's author, but
+  a malicious member could still forge a deletion during sync.
 - Members of a room can see each other's IP addresses (inherent to P2P; TURN-only mode would hide them).
 - Full mesh caps rooms at 8 people. Larger rooms would need a relay/SFU, which is out of scope.
 
