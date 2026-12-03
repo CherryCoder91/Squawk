@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Squawk cockatoo, level 5">
+  <defs>
+    <linearGradient id="c5-crest" x1="1" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#FACC15"/><stop offset=".6" stop-color="#FDE047"/><stop offset="1" stop-color="#FDE68A"/>
+    </linearGradient>
+    <linearGradient id="c5-beak" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#475569"/><stop offset=".7" stop-color="#1E293B"/><stop offset="1" stop-color="#0F172A"/>
+    </linearGradient>
+    <linearGradient id="c5-body" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#F1F5F9"/>
+    </linearGradient>
+    <radialGradient id="c5-cheek" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#FDE68A" stop-opacity=".95"/><stop offset="1" stop-color="#FDE68A" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <path d="M50 46 Q 30 42 6 40 Q 28 34 54 42 Z" fill="url(#c5-crest)"/>
+  <path d="M52 42 Q 32 30 8 22 Q 34 24 56 38 Z" fill="url(#c5-crest)"/>
+  <path d="M55 38 Q 40 22 18 8 Q 44 16 59 35 Z" fill="url(#c5-crest)"/>
+  <path d="M59 35 Q 48 18 34 2 Q 56 12 63 33 Z" fill="url(#c5-crest)"/>
+  <path d="M63 33 Q 58 16 52 0 Q 68 12 67 32 Z" fill="url(#c5-crest)"/>
+  <path d="M67 32 Q 68 18 68 6 Q 76 18 71 33 Z" fill="url(#c5-crest)"/>
+  <g fill="none" stroke="#FACC15" stroke-width="1.6" stroke-linecap="round">
+    <path d="M6 40 C 3 38 4 34 8 35"/><path d="M8 22 C 5 19 7 16 11 18"/><path d="M18 8 C 16 5 19 3 22 5"/><path d="M34 2 C 33 -1 37 -1 38 2"/>
+    <path d="M30 40 Q 42 41 52 44 M30 30 Q 44 34 54 40 M36 18 Q 48 26 57 36 M46 14 Q 54 22 61 34 M58 12 Q 62 22 65 33"/>
+  </g>
+  <path d="M24 120 C 26 98 32 80 40 66 C 44 48 56 34 72 33 C 88 32 98 44 96 58 C 95 66 90 72 86 78 C 80 90 80 104 86 120 Z" fill="url(#c5-body)" stroke="#CBD5E1" stroke-width="1.5"/>
+  <g fill="none" stroke="#CBD5E1" stroke-width="1" stroke-linecap="round" opacity=".9">
+    <path d="M46 60 q3 2 6 0 M54 56 q3 2 6 0 M50 66 q3 2 6 0 M58 64 q3 2 6 0 M44 72 q3 2 6 0 M52 74 q3 2 6 0 M60 72 q3 2 6 0"/>
+    <path d="M40 82 q3 2 6 0 M48 84 q3 2 6 0 M56 82 q3 2 6 0 M64 80 q3 2 6 0 M72 78 q3 2 6 0"/>
+    <path d="M36 94 q3 2 6 0 M44 96 q3 2 6 0 M52 94 q3 2 6 0 M60 92 q3 2 6 0 M68 90 q3 2 6 0 M76 90 q3 2 6 0"/>
+    <path d="M32 106 q3 2 6 0 M40 108 q3 2 6 0 M48 106 q3 2 6 0 M56 104 q3 2 6 0 M64 104 q3 2 6 0 M72 104 q3 2 6 0 M80 106 q3 2 6 0"/>
+    <path d="M62 44 q2 1.5 4 0 M58 50 q2 1.5 4 0 M66 52 q2 1.5 4 0"/>
+  </g>
+  <ellipse cx="82" cy="58" rx="10" ry="8" fill="url(#c5-cheek)"/>
+  <ellipse cx="80" cy="46" rx="6.5" ry="5.8" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1.2"/>
+  <circle cx="80.5" cy="46" r="3.6" fill="#1E293B"/>
+  <circle cx="80.5" cy="46" r="1.8" fill="#0F172A"/>
+  <circle cx="81.8" cy="44.8" r="1.1" fill="#FFFFFF"/>
+  <path d="M74 42 C 77 40 83 40 86 42" stroke="#CBD5E1" stroke-width="1" fill="none"/>
+  <path d="M90 43 C 104 40 114 54 108 70 C 107 74 103 74 103 70 C 104 63 100 58 93 58 C 90 53 89 48 90 43 Z" fill="url(#c5-beak)"/>
+  <path d="M93 58 C 99 59 102 64 99 70 C 94 70 90 65 90 61 Z" fill="#1E293B"/>
+  <path d="M92 46 C 96 45 100 47 102 50" stroke="#94A3B8" stroke-width=".9" fill="none" stroke-linecap="round"/>
+  <circle cx="93" cy="47" r="1.1" fill="#0F172A"/>
+  <path d="M93 58 C 97 58 101 60 103 64" stroke="#0F172A" stroke-width=".9" fill="none"/>
+</svg>

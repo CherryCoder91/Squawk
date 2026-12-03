@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Squawk speech bubble parrot">
+  <rect x="8" y="12" width="104" height="80" rx="26" fill="#10B981"/>
+  <path d="M26 86 L18 112 L52 90 Z" fill="#10B981"/>
+  <circle cx="50" cy="52" r="24" fill="#FFFFFF"/>
+  <path d="M28 46 C 32 30 46 24 58 28 C 48 32 40 38 36 50 Z" fill="#ECFDF5"/>
+  <path d="M68 38 C 88 36 94 54 86 64 C 83 57 78 52 70 51 Z" fill="#F59E0B"/>
+  <path d="M70 56 L84 66 L70 68 Z" fill="#D97706"/>
+  <circle cx="56" cy="45" r="4.5" fill="#064E3B"/>
+  <g fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round">
+    <path d="M93 44 C 97 50 97 58 93 64"/>
+    <path d="M101 38 C 108 48 108 60 101 70"/>
+  </g>
+</svg>

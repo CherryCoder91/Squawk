@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Squawk mascot: Blu the budgie">
+  <defs><clipPath id="blu-c"><circle cx="60" cy="60" r="56"/></clipPath></defs>
+  <circle cx="60" cy="60" r="56" fill="#0EA5E9"/>
+  <g clip-path="url(#blu-c)">
+    <ellipse cx="60" cy="108" rx="40" ry="34" fill="#1D4ED8"/>
+    <path d="M22 96 C 30 84 40 82 46 88 M98 96 C 90 84 80 82 74 88" stroke="#1E3A8A" stroke-width="3" fill="none" stroke-linecap="round"/>
+  </g>
+  <circle cx="60" cy="54" r="31" fill="#F0F9FF"/>
+  <g fill="none" stroke="#0F172A" stroke-width="2.5" stroke-linecap="round">
+    <path d="M38 36 q5 -4 10 0 t10 0 t10 0 t10 0"/>
+    <path d="M34 44 q4 -3 8 0 M78 44 q4 -3 8 0"/>
+  </g>
+  <ellipse cx="40" cy="68" rx="5" ry="4" fill="#7C3AED"/>
+  <ellipse cx="80" cy="68" rx="5" ry="4" fill="#7C3AED"/>
+  <circle cx="48" cy="54" r="5.5" fill="#0F172A"/>
+  <circle cx="72" cy="54" r="5.5" fill="#0F172A"/>
+  <circle cx="49.5" cy="52.5" r="1.8" fill="#FFFFFF"/>
+  <circle cx="73.5" cy="52.5" r="1.8" fill="#FFFFFF"/>
+  <ellipse cx="60" cy="61" rx="6" ry="3" fill="#60A5FA"/>
+  <path d="M54 64 C 56 63 64 63 66 64 C 66 72 62 76 60 78 C 58 76 54 72 54 64 Z" fill="#FBBF24"/>
+  <circle cx="49" cy="80" r="2" fill="#0F172A"/>
+  <circle cx="55" cy="83" r="2" fill="#0F172A"/>
+  <circle cx="65" cy="83" r="2" fill="#0F172A"/>
+  <circle cx="71" cy="80" r="2" fill="#0F172A"/>
+</svg>

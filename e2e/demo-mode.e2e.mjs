@@ -1,0 +1,206 @@
+// End-to-end check of Squawk in demo mode: real WebRTC between tabs of one headless Chrome.
+// Start the app first (npm start), then: npm run e2e
+//   SQUAWK_E2E_URL  app URL (default http://localhost:4200/)
+//   CHROME_PATH     Chrome/Chromium executable (default: standard install location)
+import puppeteer from 'puppeteer-core';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const URL = process.env.SQUAWK_E2E_URL ?? 'http://localhost:4200/';
+const OUT = join(dirname(fileURLToPath(import.meta.url)), 'out');
+mkdirSync(OUT, { recursive: true });
+const CHROME =
+  process.env.CHROME_PATH ??
+  {
+    win32: 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+    darwin: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  }[process.platform] ??
+  '/usr/bin/google-chrome';
+const filePath = join(OUT, 'squawk-test.bin');
+writeFileSync(filePath, randomBytes(300 * 1024));
+const profile = mkdtempSync(join(tmpdir(), 'squawk-e2e-'));
+
+// Background tabs must keep running timers for multi-tab WebRTC to progress.
+const browser = await puppeteer.launch({
+  executablePath: CHROME,
+  headless: true,
+  pipe: true,
+  userDataDir: profile,
+  protocolTimeout: 40000,
+  args: [
+    '--no-sandbox',
+    '--no-first-run',
+    '--disable-background-timer-throttling',
+    '--disable-renderer-backgrounding',
+    '--disable-backgrounding-occluded-windows',
+  ],
+});
+const log = (...a) => console.log('[e2e]', ...a);
+const errors = [];
+let failed = false;
+
+async function tab(name) {
+  const p = await browser.newPage();
+  await p.setViewport({ width: 1200, height: 800 });
+  p.on('pageerror', (e) => errors.push(`${name}: ${e.message}`));
+  p.on('console', (m) => m.type() === 'error' && errors.push(`${name} console: ${m.text()}`));
+  // Start at the root so the signed-out redirect to the login page is exercised.
+  await p.goto(URL, { waitUntil: 'networkidle0' });
+  return p;
+}
+
+async function signUp(p, name) {
+  await p.waitForSelector('.tabs');
+  await p.evaluate(() => [...document.querySelectorAll('.tabs button')].find((b) => b.textContent.includes('Sign up')).click());
+  await p.type('input[name=name]', name);
+  await p.type('input[name=email]', `${name.toLowerCase()}-${Date.now()}@squawk.test`);
+  await p.type('input[name=password]', 'secret123');
+  await p.click('button[type=submit]');
+  await p.waitForSelector('.lobby');
+}
+
+const clickText = async (p, sel, text) => {
+  await p.bringToFront();
+  return p.evaluate((sel, text) => [...document.querySelectorAll(sel)].find((b) => b.textContent.includes(text)).click(), sel, text);
+};
+
+async function joinRoom(p, roomName, password) {
+  await p.bringToFront();
+  await p.waitForFunction((n) => [...document.querySelectorAll('.room-card h3')].some((h) => h.textContent.includes(n)), { polling: 100 }, roomName);
+  await p.evaluate((n) => {
+    const card = [...document.querySelectorAll('.room-card')].find((c) => c.querySelector('h3').textContent.includes(n));
+    card.querySelector('.room-card-meta button').click();
+  }, roomName);
+  if (password) {
+    await p.waitForSelector('input[name=pw]');
+    await p.type('input[name=pw]', password);
+    await p.click('button[type=submit]');
+  }
+}
+
+const bubbles = (p) => p.$$eval('.bubble', (els) => els.map((e) => e.textContent.trim()));
+const waitBubble = (p, text, timeout = 30000) =>
+  p.waitForFunction((t) => [...document.querySelectorAll('.bubble')].some((b) => b.textContent.includes(t)), { timeout, polling: 100 }, text);
+const waitConnected = (p, n, timeout = 30000) =>
+  p.waitForFunction((n) => document.querySelectorAll('.people .dot-connected').length >= n, { timeout, polling: 100 }, n);
+
+async function send(p, text) {
+  await p.bringToFront();
+  await p.type('textarea[name=text]', text);
+  await p.keyboard.press('Enter');
+}
+
+try {
+  const alice = await tab('alice');
+  await signUp(alice, 'Alice');
+  const bob = await tab('bob');
+  await signUp(bob, 'Bob');
+  log('signed up');
+
+  await clickText(alice, 'button', 'New room');
+  await alice.waitForSelector('.dialog');
+  await alice.type('.dialog input[name=name]', 'The Nest');
+  await alice.click('.dialog input[name=private]');
+  await alice.waitForSelector('.dialog input[name=password]');
+  await alice.type('.dialog input[name=password]', 'polly123');
+  await alice.click('.dialog button[type=submit]');
+  await alice.waitForSelector('.composer');
+  log('alice created private room');
+
+  await joinRoom(bob, 'The Nest', 'wrong-pass');
+  await bob.bringToFront();
+  await bob.waitForSelector('.form-error');
+  log('wrong password rejected:', await bob.$eval('.form-error', (e) => e.textContent.trim()));
+  await bob.$eval('input[name=pw]', (e) => (e.value = ''));
+  await bob.type('input[name=pw]', 'polly123');
+  await bob.click('button[type=submit]');
+  await bob.waitForSelector('.composer');
+  await waitConnected(bob, 1);
+  await waitConnected(alice, 1);
+  log('alice <-> bob connected');
+
+  await send(alice, 'hello bob');
+  await waitBubble(bob, 'hello bob');
+  await send(bob, 'hi alice!');
+  await waitBubble(alice, 'hi alice!');
+  log('messages exchanged');
+
+  await alice.bringToFront();
+  const input = await alice.$('input[type=file]');
+  await input.uploadFile(filePath);
+  await waitBubble(bob, 'squawk-test.bin');
+  await bob.waitForFunction(
+    () => [...document.querySelectorAll('.file-card button')].some((b) => b.textContent.trim() === 'Save'),
+    { timeout: 30000, polling: 100 },
+  );
+  log('file auto-downloaded and verified by bob');
+
+  await alice.bringToFront(); await alice.screenshot({ path: join(OUT, 'e2e-alice.png') });
+  await bob.bringToFront(); await bob.screenshot({ path: join(OUT, 'e2e-bob.png') });
+
+  // Carol joins later and syncs history from peers.
+  const carol = await tab('carol');
+  await signUp(carol, 'Carol');
+  const lobbyShot = join(OUT, 'e2e-lobby.png');
+  await carol.bringToFront();
+  await carol.waitForFunction(() => document.querySelector('.occupancy')?.textContent.includes('2/'), { timeout: 15000, polling: 100 });
+  await carol.bringToFront(); await carol.screenshot({ path: lobbyShot });
+  await joinRoom(carol, 'The Nest', 'polly123');
+  await waitBubble(carol, 'hello bob');
+  await waitBubble(carol, 'hi alice!');
+  await waitBubble(carol, 'squawk-test.bin');
+  log('carol synced history:', await bubbles(carol));
+
+  // Alice (the file author) leaves; Dave can still get history and the file from Bob/Carol.
+  await alice.close();
+  const dave = await tab('dave');
+  await signUp(dave, 'Dave');
+  await joinRoom(dave, 'The Nest', 'polly123');
+  await waitBubble(dave, 'hi alice!');
+  await dave.waitForFunction(
+    () => [...document.querySelectorAll('.file-card button')].some((b) => b.textContent.trim() === 'Save'),
+    { timeout: 30000, polling: 100 },
+  );
+  log('dave got history and the file without the author online');
+  await dave.bringToFront(); await dave.screenshot({ path: join(OUT, 'e2e-dave.png') });
+
+  // Public room sanity check.
+  await bob.goto(URL + '#/', { waitUntil: 'networkidle0' });
+  await clickText(bob, 'button', 'New room');
+  await bob.waitForSelector('.dialog');
+  await bob.type('.dialog input[name=name]', 'Open Perch');
+  await bob.click('.dialog button[type=submit]');
+  await bob.waitForSelector('.composer');
+  await dave.goto(URL + '#/', { waitUntil: 'networkidle0' });
+  await joinRoom(dave, 'Open Perch', null);
+  await waitConnected(dave, 1);
+  await send(dave, 'public hello');
+  await waitBubble(bob, 'public hello');
+  log('public room works');
+
+  console.log('RESULT: PASS');
+} catch (e) {
+  failed = true;
+  console.log('RESULT: FAIL', e);
+  for (const p of await browser.pages()) {
+    try {
+      await p.screenshot({ path: join(OUT, `fail-${Math.random().toString(36).slice(2, 6)}.png`) });
+    } catch {}
+  }
+} finally {
+  if (errors.length) console.log('page errors:\n' + errors.join('\n'));
+  await browser.close();
+  rmSync(profile, { recursive: true, force: true });
+  process.exitCode = failed ? 1 : 0;
+}
+
+
+
+
+
+
+
+

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Squawk geometric macaw">
+  <polygon points="30,40 55,16 82,24 70,50" fill="#E63946"/>
+  <polygon points="30,40 70,50 62,80 26,72" fill="#C1121F"/>
+  <polygon points="62,42 82,24 90,46 70,58" fill="#FFF3E0"/>
+  <polygon points="82,24 106,36 102,62 90,46" fill="#2B2D42"/>
+  <polygon points="102,62 97,72 93,58" fill="#2B2D42"/>
+  <polygon points="70,58 90,46 93,62 76,69" fill="#4A4E69"/>
+  <polygon points="26,72 62,80 55,102 20,96" fill="#FFB703"/>
+  <polygon points="20,96 55,102 48,117 14,112" fill="#219EBC"/>
+  <polygon points="30,40 26,72 14,56" fill="#9B1B30"/>
+  <circle cx="71" cy="39" r="6" fill="#FFF3E0"/>
+  <circle cx="72" cy="39" r="3.4" fill="#1B1B1E"/>
+</svg>

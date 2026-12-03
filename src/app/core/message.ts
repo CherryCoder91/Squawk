@@ -1,0 +1,80 @@
+import { SQUAWK_CONFIG } from '../config';
+import { compareHlc, Hlc } from './hlc';
+
+export interface FileMeta {
+  fileId: string;
+  name: string;
+  size: number;
+  mime: string;
+  sha256: string;
+}
+
+export interface ChatMessage {
+  id: string;
+  roomId: string;
+  authorId: string;
+  authorName: string;
+  ts: Hlc;
+  kind: 'text' | 'file';
+  text?: string;
+  file?: FileMeta;
+}
+
+export const MAX_TEXT_LENGTH = 4000;
+
+const isStr = (v: unknown, max: number): v is string => typeof v === 'string' && v.length > 0 && v.length <= max;
+const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+
+function isFileMeta(f: unknown): f is FileMeta {
+  if (!f || typeof f !== 'object') return false;
+  const m = f as Record<string, unknown>;
+  return (
+    isStr(m['fileId'], 64) &&
+    isStr(m['name'], 255) &&
+    isNum(m['size']) &&
+    (m['size'] as number) <= SQUAWK_CONFIG.maxFileMb * 1024 * 1024 &&
+    typeof m['mime'] === 'string' &&
+    (m['mime'] as string).length <= 255 &&
+    typeof m['sha256'] === 'string' &&
+    /^[0-9a-f]{64}$/.test(m['sha256'] as string)
+  );
+}
+
+/** Peers are untrusted: validate every message received over the wire. */
+export function isValidMessage(v: unknown, roomId: string): v is ChatMessage {
+  if (!v || typeof v !== 'object') return false;
+  const m = v as Record<string, unknown>;
+  const ts = m['ts'] as Record<string, unknown> | undefined;
+  if (
+    !isStr(m['id'], 64) ||
+    m['roomId'] !== roomId ||
+    !isStr(m['authorId'], 64) ||
+    !isStr(m['authorName'], 40) ||
+    !ts ||
+    !isNum(ts['p']) ||
+    !isNum(ts['c'])
+  ) {
+    return false;
+  }
+  if (m['kind'] === 'text') return isStr(m['text'], MAX_TEXT_LENGTH);
+  if (m['kind'] === 'file') return isFileMeta(m['file']);
+  return false;
+}
+
+export function compareMessages(a: ChatMessage, b: ChatMessage): number {
+  return compareHlc(a.ts, b.ts) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+}
+
+/** Union by id, ordered by (hlc, id), trimmed to the newest `limit` messages. */
+export function mergeHistory(local: ChatMessage[], incoming: ChatMessage[], limit: number): ChatMessage[] {
+  const byId = new Map<string, ChatMessage>();
+  for (const m of local) byId.set(m.id, m);
+  for (const m of incoming) if (!byId.has(m.id)) byId.set(m.id, m);
+  return [...byId.values()].sort(compareMessages).slice(-limit);
+}
+
+/** Messages we hold that a peer (who told us their ids) is missing. */
+export function missingFrom(mine: ChatMessage[], theirIds: Iterable<string>): ChatMessage[] {
+  const have = new Set(theirIds);
+  return mine.filter((m) => !have.has(m.id));
+}

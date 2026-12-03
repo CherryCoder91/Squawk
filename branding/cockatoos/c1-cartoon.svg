@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Squawk mascot: Sunny the cockatoo">
+  <path d="M56 34 C 48 18 38 10 28 10 C 36 18 42 28 48 38 Z" fill="#FACC15"/>
+  <path d="M60 32 C 56 16 60 6 68 2 C 66 12 66 22 66 34 Z" fill="#FDE047"/>
+  <path d="M64 36 C 72 20 84 14 94 16 C 86 22 78 30 70 40 Z" fill="#FACC15"/>
+  <ellipse cx="60" cy="72" rx="35" ry="40" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2.5"/>
+  <path d="M27 70 C 20 86 28 104 42 108 C 38 94 38 80 42 68 Z" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="2"/>
+  <path d="M93 70 C 100 86 92 104 78 108 C 82 94 82 80 78 68 Z" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="2"/>
+  <circle cx="40" cy="72" r="6" fill="#FDE68A"/>
+  <circle cx="80" cy="72" r="6" fill="#FDE68A"/>
+  <circle cx="48" cy="58" r="5.5" fill="#1E293B"/>
+  <circle cx="72" cy="58" r="5.5" fill="#1E293B"/>
+  <circle cx="49.5" cy="56.5" r="1.8" fill="#FFFFFF"/>
+  <circle cx="73.5" cy="56.5" r="1.8" fill="#FFFFFF"/>
+  <path d="M43 49 l9 2 M77 49 l-9 2" stroke="#1E293B" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M52 64 C 54 60 66 60 68 64 C 68 74 62 80 60 82 C 58 80 52 74 52 64 Z" fill="#475569"/>
+  <path d="M55 70 C 58 72 62 72 65 70" fill="none" stroke="#1E293B" stroke-width="2" stroke-linecap="round"/>
+  <path d="M50 110 l-3 7 M54 111 l0 7 M66 111 l0 7 M70 110 l3 7" stroke="#64748B" stroke-width="3.5" stroke-linecap="round"/>
+</svg>

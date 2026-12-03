@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Squawk cockatoo: realism series</title>
+<style>
+  body { font-family: system-ui, sans-serif; background: #f6f7f9; margin: 0; padding: 32px; color: #1f2937; }
+  h1 { margin: 0 0 4px; } .sub { color: #6b7280; margin: 0 0 24px; }
+  .grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px; }
+  .card { background: #fff; border-radius: 16px; padding: 16px; box-shadow: 0 2px 8px rgba(0,0,0,.06); }
+  .card h3 { margin: 0 0 10px; font-size: 15px; }
+  .hero { display: flex; justify-content: center; background: #f8fafc; border-radius: 12px; padding: 10px; }
+  .hero img { width: 210px; height: 210px; }
+  .lockup { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+  .lockup img { width: 40px; height: 40px; }
+  .word { font-weight: 800; font-size: 26px; letter-spacing: -1px; color: #CA8A04; }
+  .dark { background: #1E293B; border-radius: 12px; padding: 8px; margin-top: 10px; display: flex; gap: 8px; align-items: center; }
+  .dark .word { color: #FDE047; font-size: 20px; }
+  .dark img { width: 34px; height: 34px; }
+  .small { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
+  .small img:nth-child(1) { width: 16px; } .small img:nth-child(2) { width: 32px; }
+  .meter { display: flex; gap: 3px; margin-top: 10px; } .meter i { flex: 1; height: 6px; border-radius: 3px; background: #E2E8F0; } .meter i.on { background: #FACC15; }
+  p { color: #6b7280; font-size: 13px; margin: 8px 0 0; }
+  .sw { display: flex; gap: 6px; margin-bottom: 24px; } .sw span { width: 28px; height: 28px; border-radius: 6px; border: 1px solid #e5e7eb; }
+</style>
+</head>
+<body>
+<h1>Squawk cockatoo: realism series</h1>
+<p class="sub">Same palette; less cartoon, more photographic from left to right.</p>
+<div class="sw"><span style="background:#FDE047"></span><span style="background:#FACC15"></span><span style="background:#FDE68A"></span><span style="background:#FFFFFF"></span><span style="background:#F1F5F9"></span><span style="background:#CBD5E1"></span><span style="background:#475569"></span><span style="background:#1E293B"></span></div>
+<div class="grid" id="grid"></div>
+<script>
+  const items = [
+    ['R1 · Illustrated', 'r1.svg', 'Flat illustration: realistic proportions, small eye, no cute features.'],
+    ['R2 · Shaded', 'r2.svg', 'Soft gradient shading, hooked beak with gape line, more crest feathers.'],
+    ['R3 · Detailed', 'r3.svg', 'Layered contour feathers, crest shafts, bare eye-ring skin, feathered nostril.'],
+    ['R4 · Painterly', 'r4.svg', 'Feather barbs, soft feather edges, depth blur, glossy beak highlight.'],
+    ['R5 · Photographic', 'r5.svg', 'Dense barbs and wisps, skin and beak grain, iris depth, fine eye-ring detail.'],
+  ];
+  document.getElementById('grid').innerHTML = items.map(([t, f, d], i) => `
+    <div class="card"><h3>${t}</h3>
+      <div class="hero"><img src="realism/${f}"></div>
+      <div class="lockup"><img src="realism/${f}"><span class="word">squawk</span></div>
+      <div class="dark"><img src="realism/${f}"><span class="word">squawk</span></div>
+      <div class="small"><img src="realism/${f}"><img src="realism/${f}"></div>
+      <div class="meter">${[0,1,2,3,4].map(n => `<i class="${n <= i ? 'on' : ''}"></i>`).join('')}</div>
+      <p>${d}</p></div>`).join('');
+</script>
+</body>
+</html>
+
+

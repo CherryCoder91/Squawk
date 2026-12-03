@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Squawk cockatoo: adapted from reference</title>
+<style>
+  body { font-family: system-ui, sans-serif; background: #f6f7f9; margin: 0; padding: 32px; color: #1f2937; }
+  h1 { margin: 0 0 4px; } .sub { color: #6b7280; margin: 0 0 20px; }
+  .grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px; }
+  .card { background: #fff; border-radius: 16px; padding: 16px; box-shadow: 0 2px 8px rgba(0,0,0,.06); }
+  .card h3 { margin: 0 0 10px; font-size: 15px; }
+  .hero { display: flex; justify-content: center; align-items: flex-end; height: 300px; border-radius: 12px; overflow: hidden;
+          background: radial-gradient(120% 90% at 70% 20%, #FFFFFF 0%, #FDE68A 55%, #CBD5E1 100%); }
+  .hero img { height: 290px; }
+  .plain { display: flex; justify-content: center; margin-top: 10px; background: #f8fafc; border-radius: 12px; }
+  .plain img { height: 150px; }
+  .lockup { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+  .lockup img { height: 44px; }
+  .word { font-weight: 800; font-size: 26px; letter-spacing: -1px; color: #CA8A04; }
+  .dark { background: #1E293B; border-radius: 12px; padding: 8px; margin-top: 10px; display: flex; gap: 8px; align-items: center; }
+  .dark .word { color: #FDE047; font-size: 20px; } .dark img { height: 36px; }
+  .meter { display: flex; gap: 3px; margin-top: 10px; } .meter i { flex: 1; height: 6px; border-radius: 3px; background: #E2E8F0; } .meter i.on { background: #FACC15; }
+  p { color: #6b7280; font-size: 13px; margin: 8px 0 0; }
+</style>
+</head>
+<body>
+<h1>Squawk cockatoo: adapted from your reference</h1>
+<p class="sub">Three-quarter view, mid-squawk, fanned lemon crest, folded wing. Same palette, more realistic from left to right.</p>
+<div class="grid" id="grid"></div>
+<script>
+  const items = [
+    ['S1 · Illustrated', 'Flat shapes with outlines. Reads clearly at icon size.'],
+    ['S2 · Shaded', 'Gradient volume, broad shaded crest feathers, tongue visible.'],
+    ['S3 · Detailed', 'Scalloped chest and wing coverts, crest shafts, eye-ring skin.'],
+    ['S4 · Painterly', 'Feather barbs, soft edges, depth-blurred back crest, glossy beak.'],
+    ['S5 · Photographic', 'Dense barbs and wisps, plumage and beak grain, finest eye detail.'],
+  ];
+  document.getElementById('grid').innerHTML = items.map(([t, d], i) => {
+    const f = `squawker/s${i + 1}.svg`;
+    return `<div class="card"><h3>${t}</h3>
+      <div class="hero"><img src="${f}"></div>
+      <div class="plain"><img src="${f}"></div>
+      <div class="lockup"><img src="${f}"><span class="word">squawk</span></div>
+      <div class="dark"><img src="${f}"><span class="word">squawk</span></div>
+      <div class="meter">${[0,1,2,3,4].map(n => `<i class="${n <= i ? 'on' : ''}"></i>`).join('')}</div>
+      <p>${d}</p></div>`;
+  }).join('');
+</script>
+</body>
+</html>

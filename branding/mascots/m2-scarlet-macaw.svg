@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Squawk mascot: Scarlet the macaw">
+  <path d="M30 108 L96 108" stroke="#92400E" stroke-width="6" stroke-linecap="round"/>
+  <path d="M52 98 L44 118 L58 117 L64 100 Z" fill="#2563EB"/>
+  <path d="M40 44 C 38 24 54 12 70 15 C 86 18 90 34 88 48 C 86 70 78 92 62 104 C 46 100 38 78 40 44 Z" fill="#E11D48"/>
+  <path d="M44 56 C 38 74 46 94 60 104 C 64 88 64 72 58 56 Z" fill="#FACC15"/>
+  <path d="M47 74 C 46 88 52 98 60 104 C 62 92 62 82 58 72 Z" fill="#2563EB"/>
+  <ellipse cx="73" cy="32" rx="11" ry="13" fill="#FFF1F2"/>
+  <path d="M66 26 l4 2 M66 32 l4 1 M67 38 l4 0" stroke="#FDA4AF" stroke-width="1.5" stroke-linecap="round"/>
+  <circle cx="75" cy="29" r="5.5" fill="#FFFFFF" stroke="#1F2937" stroke-width="1"/>
+  <circle cx="76" cy="29" r="3.2" fill="#1F2937"/>
+  <circle cx="77" cy="28" r="1.1" fill="#FFFFFF"/>
+  <path d="M83 24 C 99 22 107 36 100 48 C 96 42 90 40 84 40 Z" fill="#1F2937"/>
+  <path d="M84 45 C 91 46 95 51 93 57 C 88 55 84 52 82 48 Z" fill="#475569"/>
+  <path d="M85 42 C 88 43 90 45 90 47 C 87 46 85 45 84 44 Z" fill="#FB7185"/>
+  <g fill="none" stroke="#E11D48" stroke-width="3.5" stroke-linecap="round">
+    <path d="M104 52 C 108 56 108 62 104 66"/>
+    <path d="M110 46 C 117 54 117 64 110 72"/>
+  </g>
+  <path d="M56 104 l-3 6 M62 104 l1 6 M68 102 l3 6" stroke="#475569" stroke-width="3" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Squawk cockatoo, level 2">
+  <path d="M54 36 C 44 22 34 16 24 18 C 30 20 34 24 36 26 C 42 28 48 32 50 38 Z" fill="#FACC15"/>
+  <path d="M57 33 C 52 18 44 8 34 6 C 40 10 42 14 44 18 C 48 22 52 28 53 35 Z" fill="#FDE047"/>
+  <path d="M61 32 C 60 18 56 8 50 2 C 54 10 54 16 54 22 C 56 26 57 30 57 33 Z" fill="#FACC15"/>
+  <path d="M65 33 C 68 20 74 12 82 10 C 78 16 76 22 74 26 C 70 30 68 32 67 36 Z" fill="#FDE047"/>
+  <path d="M60 30 C 38 30 28 50 30 74 C 32 98 44 112 60 112 C 76 112 88 98 90 74 C 92 50 82 30 60 30 Z" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2.5"/>
+  <path d="M31 72 C 26 88 32 104 46 110 C 42 96 42 84 44 70 Z" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="2"/>
+  <path d="M89 72 C 94 88 88 104 74 110 C 78 96 78 84 76 70 Z" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="2"/>
+  <path d="M36 92 l6 4 M36 100 l6 3 M84 92 l-6 4 M84 100 l-6 3" stroke="#CBD5E1" stroke-width="1.5" stroke-linecap="round"/>
+  <ellipse cx="42" cy="66" rx="6" ry="4.5" fill="#FDE68A" opacity=".85"/>
+  <ellipse cx="78" cy="66" rx="6" ry="4.5" fill="#FDE68A" opacity=".85"/>
+  <circle cx="48" cy="56" r="6" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1.5"/>
+  <circle cx="72" cy="56" r="6" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1.5"/>
+  <circle cx="48" cy="56" r="3.6" fill="#1E293B"/>
+  <circle cx="72" cy="56" r="3.6" fill="#1E293B"/>
+  <circle cx="49.2" cy="54.8" r="1.2" fill="#FFFFFF"/>
+  <circle cx="73.2" cy="54.8" r="1.2" fill="#FFFFFF"/>
+  <path d="M51 62 C 54 58 66 58 69 62 C 70 70 66 78 60 82 C 61 76 60 72 56 70 C 53 68 51 66 51 62 Z" fill="#475569"/>
+  <path d="M55 70 C 58 72 62 72 64 70 C 64 75 62 78 60 79 C 58 77 56 74 55 70 Z" fill="#1E293B"/>
+  <path d="M40 116 C 60 114 80 114 96 116" stroke="#475569" stroke-width="4" stroke-linecap="round"/>
+  <path d="M50 110 c-2 2 -2 5 0 6 M55 111 c-1 2 -1 4 0 5 M65 111 c1 2 1 4 0 5 M70 110 c2 2 2 5 0 6" stroke="#1E293B" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+</svg>

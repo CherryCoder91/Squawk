@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Squawk line-art parrot">
+  <g fill="none" stroke="#0F766E" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M34 104 C 24 74 32 36 64 29 C 80 26 92 32 98 42"/>
+    <path d="M98 42 C 110 48 110 68 97 76 C 94 68 89 62 82 60"/>
+    <path d="M82 60 C 80 68 74 74 66 76"/>
+    <path d="M66 76 C 56 82 52 92 52 104"/>
+    <path d="M48 34 C 42 22 48 12 58 9"/>
+    <path d="M60 30 C 60 19 67 13 77 13"/>
+  </g>
+  <circle cx="76" cy="46" r="5.5" fill="#F97362"/>
+</svg>
