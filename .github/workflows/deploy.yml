@@ -27,9 +27,10 @@ jobs:
       - name: Write environment
         run: node scripts/write-env.mjs
         env:
-          SQUAWK_SUPABASE_URL: ${{ vars.SQUAWK_SUPABASE_URL }}
-          SQUAWK_SUPABASE_ANON_KEY: ${{ vars.SQUAWK_SUPABASE_ANON_KEY }}
-          SQUAWK_ICE_SERVERS: ${{ secrets.SQUAWK_ICE_SERVERS }}
+          # Accept either repository variables or secrets (the Supabase URL and anon key are not sensitive).
+          SQUAWK_SUPABASE_URL: ${{ vars.SQUAWK_SUPABASE_URL || secrets.SQUAWK_SUPABASE_URL }}
+          SQUAWK_SUPABASE_ANON_KEY: ${{ vars.SQUAWK_SUPABASE_ANON_KEY || secrets.SQUAWK_SUPABASE_ANON_KEY }}
+          SQUAWK_ICE_SERVERS: ${{ secrets.SQUAWK_ICE_SERVERS || vars.SQUAWK_ICE_SERVERS }}
       - run: npx ng test --watch=false
       - run: npx ng build --base-href "/${{ github.event.repository.name }}/"
       - run: cp dist/squawk/browser/index.html dist/squawk/browser/404.html

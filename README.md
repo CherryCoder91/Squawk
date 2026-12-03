@@ -109,9 +109,9 @@ so prefer credentials that are restricted to your domain or short-lived.
 [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) tests, builds and deploys on every push to `main`.
 
 1. **Settings → Pages → Source:** GitHub Actions.
-2. **Settings → Secrets and variables → Actions:**
-   - Variables: `SQUAWK_SUPABASE_URL`, `SQUAWK_SUPABASE_ANON_KEY`
-   - Secret (optional): `SQUAWK_ICE_SERVERS`
+2. **Settings → Secrets and variables → Actions** (repository-level variables *or* secrets both work):
+   - `SQUAWK_SUPABASE_URL`, `SQUAWK_SUPABASE_ANON_KEY`
+   - optional: `SQUAWK_ICE_SERVERS` (prefer a secret, since it may hold TURN credentials)
 
 The app uses hash routing (`/#/room/…`), so no server rewrites are needed.
 
