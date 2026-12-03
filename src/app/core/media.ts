@@ -91,6 +91,11 @@ export class RoomMedia {
     () => this.local().screen || this.screenSharers().length < SQUAWK_CONFIG.maxScreenShares,
   );
 
+  /** Anyone (including us) has their camera or screen on, so the video stage is showing. */
+  readonly hasVideo = computed(
+    () => this.local().cam || this.local().screen || Object.values(this.remote()).some((s) => s.cam || s.screen),
+  );
+
   constructor(
     private readonly selfId: string,
     private readonly announce: (state: MediaState) => void,

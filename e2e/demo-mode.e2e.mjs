@@ -246,6 +246,31 @@ try {
   await waitBubble(bob, 'public hello');
   log('public room works');
 
+  // The composer grows with multi-line input, caps out and scrolls, then shrinks after sending.
+  await bob.bringToFront();
+  const box = 'textarea[name=text]';
+  const boxState = () => bob.$eval(box, (t) => ({ h: t.getBoundingClientRect().height, overflow: getComputedStyle(t).overflowY }));
+  await bob.click(box);
+  for (let i = 1; i <= 3; i++) {
+    await bob.keyboard.type(`line ${i}`);
+    if (i < 3) await bob.keyboard.down('Shift'), await bob.keyboard.press('Enter'), await bob.keyboard.up('Shift');
+  }
+  const three = await boxState();
+  for (let i = 4; i <= 20; i++) {
+    await bob.keyboard.down('Shift');
+    await bob.keyboard.press('Enter');
+    await bob.keyboard.up('Shift');
+    await bob.keyboard.type(`line ${i}`);
+  }
+  const twenty = await boxState();
+  await bob.keyboard.press('Enter');
+  await waitBubble(dave, 'line 20');
+  const after = await boxState();
+  if (!(three.h > 60 && twenty.h === 200 && twenty.overflow === 'auto' && after.h <= 46)) {
+    throw new Error(`composer sizing wrong: ${JSON.stringify({ three, twenty, after })}`);
+  }
+  log('composer grows to', three.h, 'px for 3 lines, caps at', twenty.h, 'px, resets to', after.h, 'px');
+
   // Calls between Bob and Dave in the public room.
   const callBtn = async (p, label) => {
     await p.bringToFront();
@@ -304,6 +329,13 @@ try {
   const bobShareDisabled = await bob.evaluate(() => [...document.querySelectorAll('.call-btn')].find((b) => b.textContent.trim() === 'Share').disabled);
   if (!bobShareDisabled) throw new Error('second screen share should be blocked');
   log('dave sharing screen; bob cannot start a second share');
+  const sideBySide = await bob.evaluate(() => {
+    const stage = document.querySelector('.stage').getBoundingClientRect();
+    const chat = document.querySelector('.chat-col').getBoundingClientRect();
+    return stage.right <= chat.left + 1 && Math.abs(stage.top - chat.top) < 2;
+  });
+  if (!sideBySide) throw new Error('video and chat should be side by side while sharing');
+  log('video and chat are side by side');
   await bob.bringToFront();
   await bob.screenshot({ path: join(OUT, 'e2e-call.png') });
 

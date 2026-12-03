@@ -78,7 +78,9 @@ export function formatBytes(n: number): string {
               <span class="spacer"></span>
               <sq-call-controls [session]="s" />
             </header>
+            <div class="room-body" [class.split]="s.media.hasVideo()">
             <sq-call-stage [session]="s" [selfName]="myName()" />
+            <div class="chat-col">
             <ol class="messages" #scroller aria-live="polite">
               @if (s.messages().length === 0) {
                 <li class="empty empty-small"><img src="squawk-mascot.png" alt="" /><p class="muted">No squawks yet. Say hello!</p></li>
@@ -163,11 +165,13 @@ export function formatBytes(n: number): string {
                 <span class="sr-only">Share a file</span>
                 <input type="file" multiple (change)="onPick($event)" hidden />
               </label>
-              <textarea name="text" [value]="text()" (input)="text.set($any($event.target).value)" rows="1"
+              <textarea #composerInput name="text" [value]="text()" (input)="onType($event)" rows="1"
                         placeholder="Squawk something…" [attr.maxlength]="maxText" (keydown.enter)="onEnter($event)"></textarea>
               <button class="btn btn-primary send" type="submit" [disabled]="!text().trim()">Send</button>
             </form>
             @if (error()) { <p class="form-error composer-error" role="alert">{{ error() }}</p> }
+            </div>
+            </div>
           </div>
           <aside class="room-side">
             <h2>In the room <span class="muted">{{ s.peers().length }}/{{ room()?.maxPeers }}</span></h2>
@@ -227,6 +231,7 @@ export class RoomPage implements OnDestroy {
   protected password = (history.state as { password?: string } | null)?.password ?? '';
   protected readonly text = signal('');
   private readonly scroller = viewChild<ElementRef<HTMLElement>>('scroller');
+  private readonly composerInput = viewChild<ElementRef<HTMLTextAreaElement>>('composerInput');
   private readonly messageCount = computed(() => this.session()?.messages().length ?? 0);
   private destroyed = false;
   /** Sessions present last time we looked; null until the initial roster has settled. */
@@ -376,6 +381,27 @@ export class RoomPage implements OnDestroy {
     if (!text) return;
     this.session()?.sendText(text.slice(0, MAX_TEXT_LENGTH));
     this.text.set('');
+    const el = this.composerInput()?.nativeElement;
+    if (el) {
+      // The [value] binding updates on the next render; clear now so the size resets immediately.
+      el.value = '';
+      this.autosize(el);
+    }
+  }
+
+  protected onType(e: Event) {
+    const el = e.target as HTMLTextAreaElement;
+    this.text.set(el.value);
+    this.autosize(el);
+  }
+
+  /** Grows the composer with its content up to the CSS max-height, after which it scrolls. */
+  private autosize(el: HTMLTextAreaElement) {
+    el.style.height = 'auto';
+    const max = parseFloat(getComputedStyle(el).maxHeight) || Infinity;
+    const next = Math.min(el.scrollHeight + 2, max);
+    el.style.height = `${next}px`;
+    el.style.overflowY = el.scrollHeight + 2 > max ? 'auto' : 'hidden';
   }
 
   protected onPick(e: Event) {
