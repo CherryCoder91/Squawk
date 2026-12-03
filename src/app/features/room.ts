@@ -11,6 +11,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { environment } from '../../environments/environment';
@@ -24,7 +25,8 @@ import { TAB_SESSION_ID } from '../core/session-id';
 import { LocalStore } from '../core/store';
 import { Sounds } from '../core/sounds';
 import { DeviceSettings } from '../core/devices';
-import { CallControls, CallStage, Icon } from './call';
+import { CallAudio, CallControls, CallScreen, CallVideo, Icon } from './call';
+import { PANEL_NAMES, Panel, roomLayout } from '../core/layout';
 
 type Phase = 'loading' | 'password' | 'joining' | 'ready' | 'full' | 'missing' | 'error';
 
@@ -37,7 +39,7 @@ export function formatBytes(n: number): string {
 @Component({
   selector: 'sq-room',
   host: { class: 'route-fill' },
-  imports: [FormsModule, RouterLink, CallControls, CallStage, Icon],
+  imports: [FormsModule, RouterLink, NgTemplateOutlet, CallControls, CallScreen, CallVideo, CallAudio, Icon],
   template: `
     @switch (phase()) {
       @case ('loading') { <p class="center muted">Finding the room…</p> }
@@ -71,16 +73,37 @@ export function formatBytes(n: number): string {
         @let s = session()!;
         <section class="room" (dragover)="$event.preventDefault(); dragging.set(true)"
                  (dragleave)="dragging.set(false)" (drop)="onDrop($event)">
-          <div class="room-main">
-            <header class="room-head">
-              <a routerLink="/" class="btn btn-ghost" aria-label="Back to rooms">←</a>
-              <h1>@if (room()?.isPrivate) { <span title="End-to-end encrypted">🔒</span> } {{ room()?.name }}</h1>
-              <span class="spacer"></span>
-              <sq-call-controls [session]="s" />
-            </header>
-            <div class="room-body" [class.split]="s.media.hasVideo()">
-            <sq-call-stage [session]="s" [selfName]="myName()" />
-            <div class="chat-col">
+          <header class="room-head">
+            <a routerLink="/" class="btn btn-ghost" aria-label="Back to rooms">←</a>
+            <h1>@if (room()?.isPrivate) { <span title="End-to-end encrypted">🔒</span> } {{ room()?.name }}</h1>
+            <span class="spacer"></span>
+            <sq-call-controls [session]="s" />
+          </header>
+          <div class="room-areas" [class.single]="!layout()[1]">
+            @for (slot of slots; track slot; let i = $index) {
+              @let panel = layout()[i];
+              @if (panel) {
+                <div [class]="'area area-' + slot" [class.area-max]="maximized() === slot" [attr.data-panel]="panel">
+                  <button type="button" class="area-toggle" (click)="toggleMax(slot)"
+                          [title]="maximized() === slot ? 'Restore' : 'Fill the window'"
+                          [attr.aria-label]="(maximized() === slot ? 'Restore ' : 'Expand ') + panelNames[panel]"
+                          [attr.aria-pressed]="maximized() === slot">
+                    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+                      [attr.d]="maximized() === slot ? 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5' : 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'"/></svg>
+                  </button>
+                  @switch (panel) {
+                    @case ('screen') { <sq-call-screen [session]="s" [selfName]="myName()" /> }
+                    @case ('video') { <sq-call-video [session]="s" [selfName]="myName()" /> }
+                    @case ('chat') { <ng-container [ngTemplateOutlet]="chatTpl" /> }
+                    @case ('people') { <ng-container [ngTemplateOutlet]="peopleTpl" /> }
+                  }
+                </div>
+              }
+            }
+          </div>
+          <sq-call-audio [session]="s" />
+          <ng-template #chatTpl>
+          <div class="panel panel-chat">
             <ol class="messages" #scroller aria-live="polite">
               @if (s.messages().length === 0) {
                 <li class="empty empty-small"><img src="squawk-mascot.png" alt="" /><p class="muted">No squawks yet. Say hello!</p></li>
@@ -170,10 +193,10 @@ export function formatBytes(n: number): string {
               <button class="btn btn-primary send" type="submit" [disabled]="!text().trim()">Send</button>
             </form>
             @if (error()) { <p class="form-error composer-error" role="alert">{{ error() }}</p> }
-            </div>
-            </div>
           </div>
-          <aside class="room-side">
+          </ng-template>
+          <ng-template #peopleTpl>
+          <aside class="panel panel-people">
             <h2>In the room <span class="muted">{{ s.peers().length }}/{{ room()?.maxPeers }}</span></h2>
             <ul class="people">
               @for (p of s.peers(); track p.sessionId) {
@@ -197,6 +220,7 @@ export function formatBytes(n: number): string {
               {{ sounds.enabled() ? '🔔 Join/leave sounds on' : '🔕 Join/leave sounds off' }}
             </button>
           </aside>
+          </ng-template>
           @if (dragging()) { <div class="drop-overlay">Drop to share</div> }
         </section>
         @if (lightbox(); as lb) {
@@ -220,6 +244,18 @@ export class RoomPage implements OnDestroy {
   protected readonly error = signal('');
   protected readonly dragging = signal(false);
   protected readonly lightbox = signal<{ url: string; name: string } | null>(null);
+  protected readonly slots = ['left', 'right'] as const;
+  protected readonly panelNames = PANEL_NAMES;
+  /** Which area (if any) has been expanded to fill the window. */
+  protected readonly maximized = signal<'left' | 'right' | null>(null);
+  /** [left, right] panels, chosen by priority from what currently has content. */
+  protected readonly layout = computed<Panel[]>(() => {
+    const media = this.session()?.media;
+    const available: Panel[] = ['chat', 'people'];
+    if (media?.screenSharers().length) available.push('screen');
+    if (media?.hasCamera()) available.push('video');
+    return roomLayout(available);
+  });
   protected readonly confirmDelete = signal<string | null>(null);
   protected readonly sounds = inject(Sounds);
   private readonly devices = inject(DeviceSettings);
@@ -360,7 +396,12 @@ export class RoomPage implements OnDestroy {
 
   @HostListener('document:keydown.escape')
   protected closeLightbox() {
-    this.lightbox.set(null);
+    if (this.lightbox()) this.lightbox.set(null);
+    else this.maximized.set(null);
+  }
+
+  protected toggleMax(slot: 'left' | 'right') {
+    this.maximized.update((cur) => (cur === slot ? null : slot));
   }
 
   protected size = formatBytes;

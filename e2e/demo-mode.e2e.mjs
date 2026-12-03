@@ -280,6 +280,9 @@ try {
   const hasIcon = (title) => !!document.querySelector(`.people sq-icon[title="${title}"]`);
 
   await callBtn(dave, 'Unmute');
+  if ((await bob.$$eval('.area', (els) => els.map((e) => e.getAttribute('data-panel')).join('|'))) !== 'chat|people') {
+    throw new Error('expected chat|people before anyone has video');
+  }
   await waitFor(bob, hasIcon, 'In voice, unmuted');
   log('dave joined voice; bob sees him unmuted');
   await callBtn(dave, 'Mute');
@@ -298,6 +301,8 @@ try {
   await waitFor(bob, (n) => [...document.querySelectorAll('.tiles video')].filter((v) => v.videoWidth > 0).length >= n, 2);
   await waitFor(dave, (n) => [...document.querySelectorAll('.tiles video')].filter((v) => v.videoWidth > 0).length >= n, 2);
   log('video flowing both ways:', await bob.evaluate(playingTiles), 'tiles');
+  const layoutNow = await bob.$$eval('.area', (els) => els.map((e) => e.getAttribute('data-panel')).join('|'));
+  if (layoutNow !== 'video|chat') throw new Error(`expected video|chat with cameras on, got ${layoutNow}`);
 
   // Dave switches microphone and camera mid-call from Settings; Bob keeps receiving both.
   await dave.bringToFront();
@@ -329,13 +334,25 @@ try {
   const bobShareDisabled = await bob.evaluate(() => [...document.querySelectorAll('.call-btn')].find((b) => b.textContent.trim() === 'Share').disabled);
   if (!bobShareDisabled) throw new Error('second screen share should be blocked');
   log('dave sharing screen; bob cannot start a second share');
-  const sideBySide = await bob.evaluate(() => {
-    const stage = document.querySelector('.stage').getBoundingClientRect();
-    const chat = document.querySelector('.chat-col').getBoundingClientRect();
-    return stage.right <= chat.left + 1 && Math.abs(stage.top - chat.top) < 2;
+  const areas = () => bob.$$eval('.area', (els) => els.map((e) => e.getAttribute('data-panel')).join('|'));
+  if ((await areas()) !== 'screen|video') throw new Error(`expected screen|video while sharing, got ${await areas()}`);
+  // Expand the right area to fill the window, then restore with Esc.
+  await bob.bringToFront();
+  await bob.click('.area-right .area-toggle');
+  await bob.waitForSelector('.area-right.area-max', { timeout: 5000 });
+  const filled = await bob.evaluate(() => {
+    const r = document.querySelector('.area-right').getBoundingClientRect();
+    const vw = document.documentElement.clientWidth;
+    const vh = document.documentElement.clientHeight;
+    return Math.round(r.left) === 0 && Math.round(r.top) === 0 && Math.round(r.width) === vw && Math.round(r.height) === vh
+      ? true
+      : JSON.stringify({ r: [r.left, r.top, r.width, r.height], vw, vh });
   });
-  if (!sideBySide) throw new Error('video and chat should be side by side while sharing');
-  log('video and chat are side by side');
+  if (filled !== true) throw new Error('right area should fill the window when expanded: ' + filled);
+  await bob.screenshot({ path: join(OUT, 'e2e-expanded.png') });
+  await bob.keyboard.press('Escape');
+  await bob.waitForFunction(() => !document.querySelector('.area-max'), { timeout: 5000, polling: 100 });
+  log('layout is screen | video; area expand/restore works');
   await bob.bringToFront();
   await bob.screenshot({ path: join(OUT, 'e2e-call.png') });
 

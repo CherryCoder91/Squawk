@@ -111,55 +111,67 @@ interface Tile {
   muted: boolean;
 }
 
+/** The current screen share, sized to fill whichever room area shows it. */
 @Component({
-  selector: 'sq-call-stage',
+  selector: 'sq-call-screen',
   imports: [SrcObject, Icon],
-  // Let the stage size itself against the room column rather than this wrapper element.
-  host: { style: 'display: contents' },
+  host: { class: 'panel panel-screen' },
   template: `
-    @if (screen() || tiles().length) {
-      <section class="stage" [class.with-screen]="!!screen()" aria-label="Video">
-        @if (screen(); as sc) {
-          <div class="tile tile-screen">
-            @if (sc.stream) {
-              <video [sqSrcObject]="sc.stream" autoplay playsinline [muted]="true"></video>
-            } @else {
-              <span class="tile-wait">Connecting to {{ sc.name }}'s screen…</span>
-            }
-            <span class="tile-label"><sq-icon name="screen" [size]="14" /> {{ sc.self ? 'You are sharing your screen' : sc.name + "'s screen" }}</span>
-          </div>
+    @if (screen(); as sc) {
+      <div class="tile tile-screen">
+        @if (sc.stream) {
+          <video [sqSrcObject]="sc.stream" autoplay playsinline [muted]="true"></video>
+        } @else {
+          <span class="tile-wait">Connecting to {{ sc.name }}'s screen…</span>
         }
-        <div class="tiles">
-          @for (t of tiles(); track t.id) {
-            <div class="tile">
-              @if (t.stream) {
-                <video [sqSrcObject]="t.stream" autoplay playsinline [muted]="true" [class.mirror]="t.self"></video>
-              } @else {
-                <span class="tile-avatar">{{ initial(t.name) }}</span>
-              }
-              <span class="tile-label">
-                @if (t.voice) { <sq-icon [name]="t.muted ? 'micOff' : 'mic'" [size]="14" [class.muted]="t.muted" /> }
-                {{ t.self ? t.name + ' (you)' : t.name }}
-              </span>
-            </div>
-          }
-        </div>
-      </section>
-    }
-    @if (media().local().voice) {
-      @for (a of voices(); track a.id) {
-        <audio [sqSrcObject]="a.stream" autoplay></audio>
-      }
+        <span class="tile-label"><sq-icon name="screen" [size]="14" /> {{ sc.self ? 'You are sharing your screen' : sc.name + "'s screen" }}</span>
+      </div>
     }
   `,
 })
-export class CallStage {
+export class CallScreen {
   readonly session = input.required<RoomSession>();
   readonly selfName = input('You');
-  protected readonly media = computed(() => this.session().media);
+
+  protected readonly screen = computed(() => {
+    const media = this.session().media;
+    const id = media.screenSharers()[0];
+    if (!id) return null;
+    if (media.local().screen && media.localScreen()) return { name: this.selfName(), stream: media.localScreen(), self: true };
+    const peer = this.session().peers().find((p) => p.sessionId === id);
+    return { name: peer?.name ?? 'Someone', stream: media.remoteStream(id, 'screen'), self: false };
+  });
+}
+
+/** Camera tiles for everyone with video on. */
+@Component({
+  selector: 'sq-call-video',
+  imports: [SrcObject, Icon],
+  host: { class: 'panel panel-video' },
+  template: `
+    <div class="tiles" [attr.data-count]="tiles().length">
+      @for (t of tiles(); track t.id) {
+        <div class="tile">
+          @if (t.stream) {
+            <video [sqSrcObject]="t.stream" autoplay playsinline [muted]="true" [class.mirror]="t.self"></video>
+          } @else {
+            <span class="tile-avatar">{{ initial(t.name) }}</span>
+          }
+          <span class="tile-label">
+            @if (t.voice) { <sq-icon [name]="t.muted ? 'micOff' : 'mic'" [size]="14" [class.muted]="t.muted" /> }
+            {{ t.self ? t.name + ' (you)' : t.name }}
+          </span>
+        </div>
+      }
+    </div>
+  `,
+})
+export class CallVideo {
+  readonly session = input.required<RoomSession>();
+  readonly selfName = input('You');
 
   protected readonly tiles = computed<Tile[]>(() => {
-    const media = this.media();
+    const media = this.session().media;
     const me = media.local();
     const remote = media.remote();
     const out: Tile[] = [];
@@ -172,25 +184,32 @@ export class CallStage {
     return out;
   });
 
-  protected readonly screen = computed(() => {
-    const media = this.media();
-    const id = media.screenSharers()[0];
-    if (!id) return null;
-    if (media.local().screen && media.localScreen()) return { name: this.selfName(), stream: media.localScreen(), self: true };
-    const peer = this.session().peers().find((p) => p.sessionId === id);
-    return { name: peer?.name ?? 'Someone', stream: media.remoteStream(id, 'screen'), self: false };
-  });
+  protected initial(name: string): string {
+    return [...name.trim()][0]?.toUpperCase() ?? '?';
+  }
+}
 
-  /** Remote microphones to play while we're in the voice chat. */
+/** Plays remote voices while we're in voice chat; always mounted so audio survives layout changes. */
+@Component({
+  selector: 'sq-call-audio',
+  imports: [SrcObject],
+  host: { style: 'display: none' },
+  template: `
+    @if (session().media.local().voice) {
+      @for (a of voices(); track a.id) {
+        <audio [sqSrcObject]="a.stream" autoplay></audio>
+      }
+    }
+  `,
+})
+export class CallAudio {
+  readonly session = input.required<RoomSession>();
+
   protected readonly voices = computed(() => {
-    const media = this.media();
+    const media = this.session().media;
     return Object.entries(media.remote())
       .filter(([, s]) => s.voice)
       .map(([id]) => ({ id, stream: media.remoteStream(id, 'mic') }))
       .filter((v): v is { id: string; stream: MediaStream } => !!v.stream);
   });
-
-  protected initial(name: string): string {
-    return [...name.trim()][0]?.toUpperCase() ?? '?';
-  }
 }

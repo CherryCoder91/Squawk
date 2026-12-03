@@ -157,22 +157,30 @@ input[type='checkbox'] { width: 18px; height: 18px; accent-color: var(--sq-crest
 .dialog-inline { margin: 12vh auto 0; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
 
-/* Room */
-.room { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 260px; min-height: 0; position: relative; overflow: hidden; }
-.room-main { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
-.room-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.chat-col { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
-/* While anyone shares camera or screen: video on the left, chat on the right. */
-@media (min-width: 1000px) {
-  .room-body.split { flex-direction: row; }
-  .room-body.split .stage,
-  .room-body.split .stage.with-screen {
-    flex: 1 1 auto; height: auto; max-height: none; min-width: 0; border-bottom: 0; border-right: 1px solid var(--sq-border);
-    justify-content: center; overflow-y: auto;
-  }
-  .room-body.split .stage:not(.with-screen) .tiles { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); align-content: center; }
-  .room-body.split .chat-col { flex: 0 0 380px; width: 380px; }
-  .room-body.split .msg { max-width: 88%; }
+/* Room: header on top, then two areas. Content is assigned by priority (core/layout.ts). */
+.room { flex: 1; display: flex; flex-direction: column; min-height: 0; position: relative; overflow: hidden; }
+.room-areas {
+  flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) clamp(300px, 32%, 460px);
+}
+.room-areas.single { grid-template-columns: minmax(0, 1fr); }
+.area { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--sq-bg); }
+.area-right { border-left: 1px solid var(--sq-border); }
+/* "Fill the window" toggle: the area covers the whole viewport, including the top bar. */
+.area.area-max { position: fixed; inset: 0; z-index: 25; border: 0; }
+.area-toggle {
+  position: absolute; top: 8px; right: 8px; z-index: 3; display: grid; place-items: center; width: 30px; height: 30px;
+  border: 1px solid var(--sq-border); border-radius: 8px; background: var(--sq-surface); color: var(--sq-muted); cursor: pointer;
+  opacity: 0.75; transition: opacity 0.12s, color 0.12s;
+}
+.area:hover .area-toggle, .area-toggle:focus-visible, .area-max .area-toggle { opacity: 1; }
+.area-toggle:hover { color: var(--sq-text); border-color: var(--sq-crest-deep); }
+.panel { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
+.panel-chat .messages { padding-right: 48px; }
+@media (max-width: 760px) {
+  /* Phones: stack the areas, big one on top. */
+  .room-areas { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 3fr) minmax(0, 2fr); }
+  .room-areas.single { grid-template-rows: minmax(0, 1fr); }
+  .area-right { border-left: 0; border-top: 1px solid var(--sq-border); }
 }
 .room-head { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--sq-border); }
 .room-head h1 { font-size: 20px; }
@@ -203,8 +211,8 @@ input[type='checkbox'] { width: 18px; height: 18px; accent-color: var(--sq-crest
 .composer .attach:hover { background: var(--sq-crest); transform: rotate(90deg); }
 .composer .attach:focus-within { outline: 3px solid var(--sq-crest-pale); outline-offset: 2px; }
 .composer-error { padding: 0 16px 10px; }
-.room-side { border-left: 1px solid var(--sq-border); padding: 16px; display: flex; flex-direction: column; gap: 12px; background: var(--sq-surface); overflow: hidden auto; min-width: 0; }
-.room-side h2 { font-size: 15px; }
+.panel-people { padding: 16px; display: flex; flex-direction: column; gap: 12px; background: var(--sq-surface); overflow: hidden auto; }
+.panel-people h2 { font-size: 15px; padding-right: 36px; }
 .people { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px; }
 .people li { display: flex; align-items: center; gap: 8px; font-weight: 600; min-width: 0; }
 .people li > :not(.dot) { overflow: hidden; text-overflow: ellipsis; }
@@ -232,8 +240,6 @@ input[type='checkbox'] { width: 18px; height: 18px; accent-color: var(--sq-crest
   background: rgb(253 230 138 / 0.5); display: grid; place-items: center; font-size: 22px; font-weight: 800; pointer-events: none;
 }
 @media (max-width: 760px) {
-  .room { grid-template-columns: 1fr; }
-  .room-side { display: none; }
   .msg { max-width: 90%; }
 }
 
@@ -261,15 +267,16 @@ input[type='checkbox'] { width: 18px; height: 18px; accent-color: var(--sq-crest
   .call-btn { padding: 8px; }
 }
 
-/* Calls: stage */
-.stage {
-  flex: 0 1 auto; display: flex; flex-direction: column; gap: 8px; padding: 10px 16px; max-height: 45%; min-height: 0;
-  border-bottom: 1px solid var(--sq-border); background: rgb(2 6 23 / 0.35); overflow-y: auto;
-}
-.stage.with-screen { height: 60%; max-height: 60%; overflow: hidden; }
-.tiles { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(200px, 320px)); justify-content: center; flex: none; }
+/* Calls: screen and video panels */
+.panel-screen { padding: 10px; background: rgb(2 6 23 / 0.35); }
+.panel-video { padding: 10px; background: rgb(2 6 23 / 0.35); overflow-y: auto; justify-content: center; }
+.tiles { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); align-content: center; }
+.tiles[data-count='1'] { grid-template-columns: minmax(0, 1fr); }
+.area-right:not(.area-max) .tiles { grid-template-columns: minmax(0, 1fr); align-content: start; }
+/* Expanded: size tiles so a typical call fits on screen side by side. */
+.area-max .tiles { grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); }
+.area-max .tiles[data-count='1'] { grid-template-columns: minmax(0, 1fr); max-width: calc((100dvh - 40px) * 16 / 9); width: 100%; margin: 0 auto; }
 .tiles .tile { aspect-ratio: 16 / 9; }
-.stage.with-screen .tiles { grid-template-columns: repeat(auto-fill, 150px); justify-content: start; }
 .tile {
   position: relative; border-radius: 12px; overflow: hidden; background: #0b1220; display: grid; place-items: center; min-height: 0;
   border: 1px solid rgb(148 163 184 / 0.2);
@@ -277,8 +284,8 @@ input[type='checkbox'] { width: 18px; height: 18px; accent-color: var(--sq-crest
 /* Show the whole camera frame (letterboxed) rather than cropping wide or tall feeds. */
 .tile video { width: 100%; height: 100%; object-fit: contain; display: block; background: #000; }
 .tile video.mirror { transform: scaleX(-1); }
-.tile-screen { flex: 1 1 auto; min-height: 120px; }
-.tile-screen video { object-fit: contain; background: #000; }
+.tile-screen { flex: 1 1 auto; min-height: 0; }
+.tile-screen video { position: absolute; inset: 0; object-fit: contain; background: #000; }
 .tile-avatar {
   width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 22px;
   background: var(--sq-crest-deep); color: var(--sq-ink);

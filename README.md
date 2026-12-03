@@ -20,6 +20,9 @@ sign-in, the room list, presence and the WebRTC handshake.
 - **Deleting messages:** you can delete your own messages. A deletion is stored as a tombstone that travels
   with history sync, so people who were offline also lose the message, and any cached file is removed.
 - **Join/leave chirps:** synthesised sounds when people enter or leave a room, with a toggle in the room sidebar.
+- **Two-area room layout:** a large left area and a smaller right area show the two highest-priority panels
+  that have content: screen share → video → messages → room pane (`PANEL_PRIORITY` in
+  [`core/layout.ts`](src/app/core/layout.ts)). Each area has a toggle to fill the window, and Esc restores it.
 
 ## Architecture
 
