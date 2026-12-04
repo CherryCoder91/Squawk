@@ -24,6 +24,7 @@ import { RoomSession } from '../core/room-session';
 import { TAB_SESSION_ID } from '../core/session-id';
 import { LocalStore } from '../core/store';
 import { Sounds } from '../core/sounds';
+import { ParticipantVolumes } from '../core/volumes';
 import { DeviceSettings } from '../core/devices';
 import { CallAudio, CallControls, CallScreen, CallVideo, Icon } from './call';
 import { PANEL_NAMES, Panel, roomLayout } from '../core/layout';
@@ -215,6 +216,20 @@ export function formatBytes(n: number): string {
                     }
                   </span>
                 </li>
+                @if (p.state !== 'you' && ms?.voice) {
+                  @let vol = volumes.get(p.userId);
+                  <li class="person-volume">
+                    <button type="button" class="btn-icon-plain" [title]="vol === 0 ? 'Unmute for me' : 'Mute for me'"
+                            [attr.aria-label]="(vol === 0 ? 'Unmute ' : 'Mute ') + p.name + ' for me'"
+                            (click)="volumes.set(p.userId, vol === 0 ? 1 : 0)">
+                      <sq-icon [name]="vol === 0 ? 'volumeOff' : 'volume'" [size]="16" />
+                    </button>
+                    <input type="range" min="0" max="100" step="5" [value]="vol * 100"
+                           (input)="volumes.set(p.userId, +$any($event.target).value / 100)"
+                           [attr.aria-label]="'Volume for ' + p.name" />
+                    <span class="muted small">{{ round(vol * 100) }}%</span>
+                  </li>
+                }
               }
             </ul>
             <p class="hint">Messages and files travel directly between browsers. The last {{ historyLimit }} messages are kept by the people here.</p>
@@ -261,6 +276,8 @@ export class RoomPage implements OnDestroy {
   });
   protected readonly confirmDelete = signal<string | null>(null);
   protected readonly sounds = inject(Sounds);
+  protected readonly volumes = inject(ParticipantVolumes);
+  protected readonly round = Math.round;
   private readonly devices = inject(DeviceSettings);
   protected readonly media = mediaKind;
   protected readonly historyLimit = SQUAWK_CONFIG.historyLimit;

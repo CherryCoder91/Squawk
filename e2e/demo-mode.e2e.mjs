@@ -302,12 +302,38 @@ try {
   await waitFor(dave, liveAudio);
   log('both in voice and hearing each other');
 
+  // Bob turns Dave down to 30%; Bob's audio element for Dave follows, then restore.
+  await bob.bringToFront();
+  await bob.waitForSelector('.person-volume input[type=range]');
+  await bob.$eval('.person-volume input[type=range]', (el) => {
+    el.value = '30';
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await waitFor(bob, () => [...document.querySelectorAll('audio')].some((a) => Math.abs(a.volume - 0.3) < 0.01));
+  await bob.click('.person-volume .btn-icon-plain');
+  await waitFor(bob, () => [...document.querySelectorAll('audio')].some((a) => a.volume === 0));
+  await bob.click('.person-volume .btn-icon-plain');
+  await waitFor(bob, () => [...document.querySelectorAll('audio')].every((a) => a.volume === 1));
+  log('per-participant volume and mute-for-me work');
+
   const playingTiles = () => [...document.querySelectorAll('.tiles video')].filter((v) => v.videoWidth > 0).length;
   await callBtn(dave, 'Video');
   await callBtn(bob, 'Video');
   await waitFor(bob, (n) => [...document.querySelectorAll('.tiles video')].filter((v) => v.videoWidth > 0).length >= n, 2);
   await waitFor(dave, (n) => [...document.querySelectorAll('.tiles video')].filter((v) => v.videoWidth > 0).length >= n, 2);
   log('video flowing both ways:', await bob.evaluate(playingTiles), 'tiles');
+  // With the room pane hidden, volume is still adjustable from Dave's video tile.
+  await bob.bringToFront();
+  await bob.$eval('.tile-volume input[type=range]', (el) => {
+    el.value = '50';
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await waitFor(bob, () => [...document.querySelectorAll('audio')].some((a) => Math.abs(a.volume - 0.5) < 0.01));
+  await bob.$eval('.tile-volume input[type=range]', (el) => {
+    el.value = '100';
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  log('volume adjustable from video tile');
   const layoutNow = await bob.$$eval('.area', (els) => els.map((e) => e.getAttribute('data-panel')).join('|'));
   if (layoutNow !== 'video|chat') throw new Error(`expected video|chat with cameras on, got ${layoutNow}`);
 

@@ -363,3 +363,16 @@ select {
 .btn-gear { padding: 8px; }
 .settings-account { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; }
 .settings-account .muted { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Per-participant volume */
+.people li.person-volume { gap: 6px; margin: -6px 0 2px 14px; font-weight: 400; }
+.person-volume input[type='range'] { flex: 1; min-width: 0; accent-color: var(--sq-crest-deep); }
+.person-volume .small { width: 34px; text-align: right; flex: none; }
+.person-volume .btn-icon-plain { color: var(--sq-muted); }
+.tile-volume {
+  position: absolute; right: 6px; bottom: 6px; display: flex; align-items: center; gap: 4px; padding: 2px 8px 2px 2px;
+  border-radius: 999px; background: rgb(15 23 42 / 0.72); color: #f8fafc; opacity: 0; transition: opacity 0.15s;
+}
+.tile:hover .tile-volume, .tile-volume:focus-within { opacity: 1; }
+@media (hover: none) { .tile-volume { opacity: 1; } }
+.tile-volume input[type='range'] { width: 90px; accent-color: var(--sq-crest-deep); }

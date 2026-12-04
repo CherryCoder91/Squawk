@@ -1,6 +1,7 @@
-import { Component, computed, input, signal } from '@angular/core';
+import { Component, computed, inject, input, signal } from '@angular/core';
 import { mediaErrorMessage } from '../core/media';
 import { RoomSession } from '../core/room-session';
+import { ParticipantVolumes } from '../core/volumes';
 import { SrcObject } from '../shared/src-object';
 
 export { SrcObject };
@@ -12,6 +13,8 @@ const ICONS = {
   camOff: 'M3 7a2 2 0 0 1 2-2h1m4 0h4a2 2 0 0 1 2 2v4l5-3v10l-3-1.8M14 19H5a2 2 0 0 1-2-2V9M3 3l18 18',
   screen: 'M3 5a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zM8 21h8M12 17v4',
   leave: 'M4 15.5c4.5-4 11.5-4 16 0l-2 2.5-3-1.5v-2.5a10 10 0 0 0-6 0v2.5L6 18z',
+  volume: 'M4 9h4l5-4v14l-5-4H4zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11',
+  volumeOff: 'M4 9h4l5-4v14l-5-4H4zM17 9l5 6M22 9l-5 6',
 } as const;
 export type IconName = keyof typeof ICONS;
 
@@ -104,6 +107,7 @@ export class CallControls {
 
 interface Tile {
   id: string;
+  userId: string;
   name: string;
   stream: MediaStream | null;
   self: boolean;
@@ -161,6 +165,17 @@ export class CallScreen {
             @if (t.voice) { <sq-icon [name]="t.muted ? 'micOff' : 'mic'" [size]="14" [class.muted]="t.muted" /> }
             {{ t.self ? t.name + ' (you)' : t.name }}
           </span>
+          @if (!t.self && t.voice) {
+            @let vol = volumes.get(t.userId);
+            <div class="tile-volume">
+              <button type="button" class="btn-icon-plain" [attr.aria-label]="(vol === 0 ? 'Unmute ' : 'Mute ') + t.name + ' for me'"
+                      (click)="volumes.set(t.userId, vol === 0 ? 1 : 0)">
+                <sq-icon [name]="vol === 0 ? 'volumeOff' : 'volume'" [size]="16" />
+              </button>
+              <input type="range" min="0" max="100" step="5" [value]="vol * 100"
+                     (input)="volumes.set(t.userId, +$any($event.target).value / 100)" [attr.aria-label]="'Volume for ' + t.name" />
+            </div>
+          }
         </div>
       }
     </div>
@@ -168,6 +183,7 @@ export class CallScreen {
 })
 export class CallVideo {
   readonly session = input.required<RoomSession>();
+  protected readonly volumes = inject(ParticipantVolumes);
   readonly selfName = input('You');
 
   protected readonly tiles = computed<Tile[]>(() => {
@@ -175,11 +191,11 @@ export class CallVideo {
     const me = media.local();
     const remote = media.remote();
     const out: Tile[] = [];
-    if (me.cam) out.push({ id: 'self', name: this.selfName(), stream: media.localCam(), self: true, voice: me.voice, muted: me.muted });
+    if (me.cam) out.push({ id: 'self', userId: '', name: this.selfName(), stream: media.localCam(), self: true, voice: me.voice, muted: me.muted });
     for (const p of this.session().peers()) {
       const s = remote[p.sessionId];
       if (!s?.cam) continue;
-      out.push({ id: p.sessionId, name: p.name, stream: media.remoteStream(p.sessionId, 'cam'), self: false, voice: s.voice, muted: s.muted });
+      out.push({ id: p.sessionId, userId: p.userId, name: p.name, stream: media.remoteStream(p.sessionId, 'cam'), self: false, voice: s.voice, muted: s.muted });
     }
     return out;
   });
@@ -197,19 +213,24 @@ export class CallVideo {
   template: `
     @if (session().media.local().voice) {
       @for (a of voices(); track a.id) {
-        <audio [sqSrcObject]="a.stream" autoplay></audio>
+        <audio [sqSrcObject]="a.stream" [sqVolume]="a.volume" autoplay></audio>
       }
     }
   `,
 })
 export class CallAudio {
   readonly session = input.required<RoomSession>();
+  private readonly volumes = inject(ParticipantVolumes);
 
   protected readonly voices = computed(() => {
     const media = this.session().media;
+    const peers = this.session().peers();
     return Object.entries(media.remote())
       .filter(([, s]) => s.voice)
-      .map(([id]) => ({ id, stream: media.remoteStream(id, 'mic') }))
-      .filter((v): v is { id: string; stream: MediaStream } => !!v.stream);
+      .map(([id]) => {
+        const userId = peers.find((p) => p.sessionId === id)?.userId ?? '';
+        return { id, stream: media.remoteStream(id, 'mic'), volume: this.volumes.get(userId) };
+      })
+      .filter((v): v is { id: string; stream: MediaStream; volume: number } => !!v.stream);
   });
 }
