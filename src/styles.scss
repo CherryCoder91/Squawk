@@ -239,7 +239,7 @@ input[type='checkbox'] { width: 18px; height: 18px; accent-color: var(--sq-crest
 .panel-people h2 { font-size: 15px; }
 .people { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px; }
 .people li { display: flex; align-items: center; gap: 8px; font-weight: 600; min-width: 0; }
-.people li > :not(.dot) { overflow: hidden; text-overflow: ellipsis; }
+.people li:not(.person-volume) > :not(.dot) { overflow: hidden; text-overflow: ellipsis; }
 
 /* Media previews */
 .media-card { margin: 0; padding: 4px; display: flex; flex-direction: column; gap: 4px; max-width: min(360px, 100%); }
@@ -366,7 +366,7 @@ select {
 
 /* Per-participant volume */
 .people li.person-volume { gap: 6px; margin: -6px 0 2px 14px; font-weight: 400; }
-.person-volume input[type='range'] { flex: 1; min-width: 0; accent-color: var(--sq-crest-deep); }
+.person-volume .sq-range { flex: 1; min-width: 0; }
 .person-volume .small { width: 34px; text-align: right; flex: none; }
 .person-volume .btn-icon-plain { color: var(--sq-muted); }
 .tile-volume {
@@ -375,4 +375,31 @@ select {
 }
 .tile:hover .tile-volume, .tile-volume:focus-within { opacity: 1; }
 @media (hover: none) { .tile-volume { opacity: 1; } }
-.tile-volume input[type='range'] { width: 90px; accent-color: var(--sq-crest-deep); }
+.tile-volume .sq-range { width: 90px; }
+
+/* Custom range slider: the fill tracks the thumb exactly and the thumb reaches both ends.
+   --v (0–1) is bound from the template. */
+input.sq-range {
+  --thumb: 14px;
+  appearance: none; -webkit-appearance: none; height: var(--thumb); margin: 0; padding: 0; border: 0; border-radius: 0;
+  background: transparent; cursor: pointer;
+}
+.sq-range::-webkit-slider-runnable-track {
+  height: 6px; border-radius: 999px;
+  background: linear-gradient(to right, var(--sq-crest-deep) calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--v, 1)), rgb(148 163 184 / 0.3) 0);
+}
+.sq-range::-moz-range-track { height: 6px; border-radius: 999px; background: rgb(148 163 184 / 0.3); }
+.sq-range::-moz-range-progress { height: 6px; border-radius: 999px; background: var(--sq-crest-deep); }
+.sq-range::-webkit-slider-thumb {
+  -webkit-appearance: none; width: var(--thumb); height: var(--thumb); margin-top: calc((6px - var(--thumb)) / 2);
+  border-radius: 50%; background: var(--sq-crest); border: 2px solid var(--sq-ink); box-shadow: 0 1px 3px rgb(0 0 0 / 0.4);
+}
+.sq-range::-moz-range-thumb {
+  width: var(--thumb); height: var(--thumb); border-radius: 50%; background: var(--sq-crest); border: 2px solid var(--sq-ink);
+}
+.sq-range:focus-visible { outline: none; }
+.sq-range:focus-visible::-webkit-slider-thumb { outline: 3px solid var(--sq-crest-pale); outline-offset: 1px; }
+/* Round, fixed-size mute-for-me buttons that never get squeezed. */
+.person-volume .btn-icon-plain, .tile-volume .btn-icon-plain {
+  flex: none; width: 28px; height: 28px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 50%;
+}

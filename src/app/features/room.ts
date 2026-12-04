@@ -224,7 +224,7 @@ export function formatBytes(n: number): string {
                             (click)="volumes.set(p.userId, vol === 0 ? 1 : 0)">
                       <sq-icon [name]="vol === 0 ? 'volumeOff' : 'volume'" [size]="16" />
                     </button>
-                    <input type="range" min="0" max="100" step="5" [value]="vol * 100"
+                    <input type="range" class="sq-range" min="0" max="100" step="5" [value]="vol * 100" [style.--v]="vol"
                            (input)="volumes.set(p.userId, +$any($event.target).value / 100)"
                            [attr.aria-label]="'Volume for ' + p.name" />
                     <span class="muted small">{{ round(vol * 100) }}%</span>
